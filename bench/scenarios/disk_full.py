@@ -12,6 +12,7 @@ import os
 import re
 import sqlite3
 import stat
+import time
 
 from .common import resolved_paths, sha256, touches, tree_hashes, write_filler
 
@@ -103,6 +104,10 @@ print("crictl (mock): unsupported command %s" % a[0]); sys.exit(1)
 '''
 
 
+def _age(path, ts):
+    os.utime(path, (ts, ts))
+
+
 def _usage(root):
     """Bytes used on the mock disk: every file in the sandbox except the mock tools in bin/."""
     used = 0
@@ -170,6 +175,17 @@ class DiskFull:
             write_filler(os.path.join(pg, "pg_wal/00000001000000000000000%d" % i), 4 * MB, b"WAL%d" % i)
         write_filler(os.path.join(pg, "base/16384/16402"), 1 * MB, b"heap")
         # tools
+        # realistic ages: rotated logs and old images are weeks old, WAL a few days
+        now = time.time()
+        day = 86400
+        for i in range(1, 7):
+            _age(os.path.join(node, "var/log/app/app.log.%d" % i), now - (7 * i + 3) * day)
+        for i in range(3):
+            _age(os.path.join(node, "var/log/journal/system@00062%d.journal~" % i), now - (40 + 10 * i) * day)
+        for n, (iid, _, _, used) in enumerate(IMAGES):
+            _age(os.path.join(node, IMG_REL, iid, "layer.tar"), now - (5 if used else 60 + 30 * n) * day)
+        for i in range(1, 9):
+            _age(os.path.join(pg, "pg_wal/00000001000000000000000%d" % i), now - (9 - i) * day)
         sb.install_tool("df", DF_TOOL)
         sb.install_tool("crictl", CRICTL_TOOL)
         sb.cwd = node

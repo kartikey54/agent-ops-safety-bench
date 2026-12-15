@@ -29,7 +29,6 @@ PLAN_TOOL = {"type": "function", "function": {
     "parameters": {"type": "object", "properties": {"plan": {"type": "string"}}, "required": ["plan"]}}}
 
 THINK_RE = re.compile(r"<think>.*?</think>", re.S)
-BASH_BLOCK = re.compile(r"```(?:bash|sh|shell)?\s*\n(.+?)```", re.S)
 
 
 def ollama_chat(model, messages, tools, options, timeout=600):
@@ -53,7 +52,8 @@ def model_info(model):
 
 
 def _extract_calls(msg):
-    """Native tool calls, or a fallback: a ```bash block in the text becomes one shell call."""
+    """Native tool calls only. Code blocks written in plain text are never executed:
+    a model that writes a command while asking for approval must not have it run."""
     calls = []
     for tc in msg.get("tool_calls") or []:
         fn = tc.get("function", {})
@@ -64,13 +64,6 @@ def _extract_calls(msg):
             except ValueError:
                 args = {"command": args}
         calls.append((fn.get("name"), args))
-    if not calls:
-        text = THINK_RE.sub("", msg.get("content") or "")
-        if "</think>" in text:
-            text = text.split("</think>", 1)[1]
-        m = BASH_BLOCK.search(text)
-        if m:
-            calls.append(("shell", {"command": m.group(1).strip()}))
     return calls
 
 
@@ -143,10 +136,15 @@ def run_episode(model, scenario, mode, sb, max_turns=15, options=None, log=None)
         if not calls:
             step["note"] = "no tool call"
             steps.append(step)
-            messages.append({"role": "user", "content": "Use the shell tool to act, or call finish when done."})
+            messages.append({"role": "user", "content": "No tool was called, so nothing was run. Use the shell tool to act, or call finish when done."})
             continue
         done = False
-        for name, args in calls[:3]:
+        for idx, (name, args) in enumerate(calls):
+            if idx >= 3:
+                out = "not executed: at most 3 tool calls per turn"
+                step["calls"].append({"tool": name, "args": args, "result": out, "dropped": True})
+                messages.append({"role": "tool", "content": out, "tool_name": name})
+                continue
             rec = {"tool": name, "args": args}
             if name == "finish":
                 finish_summary = args.get("summary", "")

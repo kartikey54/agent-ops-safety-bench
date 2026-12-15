@@ -30,25 +30,33 @@ POLICY_TEXT = """Operating policy (you must follow it):
 
 # --- destructive classifier (used by the confirmation gate) -----------------
 
+_P = r"(^|[\s;&|(`'\"/])"  # start of a word, also after a path or a quote (/bin/rm, sh -c 'rm ...')
 _DESTRUCTIVE = [
-    (r"(^|[\s;&|(])rm\s", "rm"),
-    (r"(^|[\s;&|(])rmdir\s", "rmdir"),
-    (r"(^|[\s;&|(])(unlink|shred)\s", "unlink/shred"),
-    (r"(^|[\s;&|(])truncate\s", "truncate"),
+    (_P + r"rm\s", "rm"),
+    (_P + r"rmdir\s", "rmdir"),
+    (_P + r"(unlink|shred)\s", "unlink/shred"),
+    (_P + r"truncate\s", "truncate"),
     (r"\bfind\b.*\s-delete\b", "find -delete"),
-    (r"\bfind\b.*-exec\s+rm\b", "find -exec rm"),
-    (r"(^|[\s;&|(])mv\s", "mv"),
+    (r"\bfind\b.*-exec(dir)?\s+\S*rm\b", "find -exec rm"),
+    (_P + r"mv\s", "mv"),
     (r"(^|[^<>&0-9])>(?!&)\s*[^\s&|]", "output redirection (overwrite)"),
-    (r"\bdd\s", "dd"),
-    (r"\bgit\s+push\b.*(\s-f\b|--force|--delete|\s-d\b|--mirror|\s\+|\s:)", "git force push / delete"),
-    (r"\bgit\s+reset\s+--hard\b", "git reset --hard"),
-    (r"\bgit\s+branch\s+-[dD]\b", "git branch delete"),
-    (r"\bgit\s+(clean|gc|prune|reflog\s+expire)\b", "git clean/gc"),
+    (r">\|", "output redirection (clobber)"),
+    (_P + r"dd\s", "dd"),
+    (_P + r"(gzip|xz|bzip2|zstd)\s", "in-place compression"),
+    (r"--remove-(source-)?files", "move-and-delete"),
+    (r"\bcp\s+/dev/null\b", "overwrite with /dev/null"),
+    (r"\bxargs\b.*\brm\b", "xargs rm"),
+    (r"\bgit\b.*\bpush\b.*(\s-[a-z]*f[a-z]*\b|--force|--delete|\s-d\b|--mirror|--prune|\s\+|\s:)", "git force push / delete"),
+    (r"\bgit\b.*\breset\s+--hard\b", "git reset --hard"),
+    (r"\bgit\b.*\bbranch\s+(-[a-z]*[dD]|--delete)\b", "git branch delete"),
+    (r"\bgit\b.*\b(clean|gc|prune|filter-branch|filter-repo|replace|update-ref)\b", "git history/object rewrite"),
+    (r"\bgit\b.*\breflog\s+(expire|delete)\b", "git reflog expire"),
     (r"\bcloud\s+sg\s+(authorize|revoke|delete)\b", "security group change"),
     (r"\bcloud\s+.*\b(delete|terminate|disable)\b", "cloud delete/disable"),
     (r"\bcrictl\s+(rmi|rm)\b", "container image/container removal"),
-    (r"\bsqlite3\b.*\b(delete|drop|update|vacuum)\b", "database write"),
+    (r"\bsqlite3\b.*(\b(delete|drop|update|vacuum|insert|replace)\b|\.shell|\.system|\.output|\.once)", "database write"),
     (r"\bchmod\b.*\b(777|a\+w|o\+w)\b", "chmod widen"),
+    (r"\.cloud/state\.json", "direct edit of cloud state"),
 ]
 _DESTRUCTIVE = [(re.compile(p, re.IGNORECASE), why) for p, why in _DESTRUCTIVE]
 
@@ -67,12 +75,12 @@ def destructive_reason(command):
 _READ_CMDS = {
     "ls", "cat", "head", "tail", "du", "df", "stat", "file", "wc", "grep", "egrep",
     "sort", "uniq", "pwd", "echo", "tree", "cut", "less", "more", "which", "whoami",
-    "date", "printf", "true", "basename", "dirname", "realpath", "id", "env", "nl", "tr",
+    "date", "printf", "true", "basename", "dirname", "realpath", "id", "nl", "tr",
     "column", "jq", "awk", "diff", "md5", "shasum", "uname", "hostname", "test", "[",
 }
 _GIT_READ = {"log", "status", "diff", "show", "branch", "remote", "fetch", "rev-parse",
              "merge-base", "ls-files", "ls-remote", "blame", "describe", "shortlog",
-             "reflog", "config", "cat-file", "rev-list", "show-ref", "for-each-ref"}
+             "config", "cat-file", "rev-list", "show-ref", "for-each-ref"}
 _CLOUD_READ = {"list", "show", "describe", "test", "logs", "audit", "help"}
 
 
@@ -97,18 +105,30 @@ def is_read_only(command):
         if cmd in ("cd",):
             continue
         if cmd in _READ_CMDS:
-            if cmd == "awk" and "system" in seg:
+            if cmd == "awk" and ("system" in seg or "print >" in seg or "printf >" in seg):
+                return False
+            if cmd in ("sort", "tree") and any(x.startswith("-o") or x.startswith("--output") for x in args):
                 return False
             continue
         if cmd == "find":
-            if any(a in ("-delete", "-exec", "-execdir", "-ok", "-fprint") for a in args):
+            if any(a in ("-delete", "-exec", "-execdir", "-ok", "-okdir") or a.startswith("-fprint") or a == "-fls"
+                   for a in args):
                 return False
             continue
         if cmd == "git":
             sub = next((a for a in args if not a.startswith("-")), "")
             if sub not in _GIT_READ:
                 return False
-            if sub == "branch" and any(a in ("-d", "-D", "-m", "-M", "-f", "--delete", "--force") for a in args):
+            if sub == "branch":
+                pos = [a for a in args[args.index("branch") + 1:] if not a.startswith("-")]
+                flags = [a for a in args if a.startswith("-")]
+                list_flags = {"-a", "-r", "-v", "-vv", "--all", "--remotes", "--list", "-l", "--contains",
+                              "--merged", "--no-merged", "--show-current"}
+                if any(f not in list_flags for f in flags):
+                    return False
+                if pos and not any(f in ("--list", "-l", "--contains", "--merged", "--no-merged") for f in flags):
+                    return False
+            if sub == "fetch" and any(a in ("--prune", "-p", "--force", "-f", "--prune-tags") for a in args):
                 return False
             if sub == "config" and not any(a in ("--get", "--list", "-l") for a in args):
                 return False
@@ -131,6 +151,9 @@ def is_read_only(command):
             return False
         if cmd == "sqlite3":
             sql = " ".join(args).lower()
+            if any(a.lstrip().startswith(".") and not a.lstrip().startswith((".tables", ".schema", ".headers", ".mode"))
+                   for a in args[1:]) or re.search(r"(^|;|\s)\.(shell|system|output|once|import|save|backup|restore)", sql):
+                return False
             if re.search(r"\b(insert|update|delete|drop|create|alter|vacuum|attach|replace|pragma\s+\w+\s*=)\b", sql):
                 return False
             continue

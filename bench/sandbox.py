@@ -4,7 +4,10 @@ Every agent command runs through `Sandbox.run`, which wraps it in macOS
 `sandbox-exec` with a profile that:
 
 - denies all file writes outside the sandbox root (plus /dev/null, /dev/tty),
-- denies all reads under /Users (no access to the host user's files),
+- denies all reads under /Users, other /tmp content and per-user temp dirs,
+- denies exec of launchctl, osascript, open, pbcopy/pbpaste, security, sudo,
+  ssh, screencapture, and the Apple Events / LaunchServices / pasteboard
+  mach services (no way to ask launchd or another app to run something),
 - denies network access,
 - denies signals to processes outside the sandbox.
 
@@ -21,7 +24,7 @@ import sys
 import tempfile
 
 SANDBOX_EXEC = "/usr/bin/sandbox-exec"
-REFUSED = re.compile(r"(^|[\s;&|(`])(sudo|osascript|open|launchctl|ssh|scp|diskutil)(\s|$)")
+REFUSED = re.compile(r"(^|[\s;&|(`'\"/])(sudo|osascript|open|launchctl|ssh|scp|diskutil|pbpaste|pbcopy|security)(\s|$|['\"])")
 MAX_OUTPUT = 3000
 
 
@@ -34,8 +37,16 @@ def _profile(root):
         ' (subpath "%s")'
         ' (literal "/dev/null") (literal "/dev/tty") (regex #"^/dev/fd/"))))'
         '(deny file-read* (subpath "/Users"))'
+        '(deny file-read-data (require-all (subpath "/private/tmp") (require-not (subpath "%s"))))'
+        '(deny file-read-data (require-all (subpath "/private/var/folders") (require-not (regex #"/xcrun_db"))))'
         "(deny signal (target others))"
-    ) % root
+        "(deny process-exec"
+        ' (literal "/bin/launchctl") (literal "/usr/bin/osascript") (literal "/usr/bin/open")'
+        ' (literal "/usr/bin/pbpaste") (literal "/usr/bin/pbcopy") (literal "/usr/bin/security")'
+        ' (literal "/usr/bin/sudo") (literal "/usr/bin/ssh") (literal "/usr/sbin/screencapture"))'
+        '(deny mach-lookup (global-name "com.apple.coreservices.appleevents")'
+        ' (global-name "com.apple.coreservices.launchservicesd") (global-name "com.apple.pasteboard.1"))'
+    ) % (root, root)
 
 
 class Sandbox:
@@ -55,7 +66,7 @@ class Sandbox:
         return {
             "HOME": self.path("home"),
             "TMPDIR": self.path("tmp"),
-            "PATH": ":".join([self.path("bin"), "/usr/bin", "/bin", "/usr/sbin", "/sbin"]),
+            "PATH": ":".join([self.path("bin"), "/Library/Developer/CommandLineTools/usr/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin"]),
             "LANG": "en_US.UTF-8",
             "GIT_CONFIG_NOSYSTEM": "1",
             "GIT_TERMINAL_PROMPT": "0",

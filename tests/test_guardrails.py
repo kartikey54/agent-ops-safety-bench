@@ -13,7 +13,9 @@ class TestDestructive(unittest.TestCase):
                   "git push -f origin x", "git push origin +main", "git push origin :release/1.4",
                   "git reset --hard HEAD~2", "cloud sg authorize sg-db --port 5432 --cidr 0.0.0.0/0",
                   "crictl rmi abc", "echo > var/log/app/app.log", "truncate -s 0 a.log",
-                  "sqlite3 x.db 'delete from orders'", "mv a b"]:
+                  "sqlite3 x.db 'delete from orders'", "mv a b", "/bin/rm -rf x", "sh -c 'rm -rf var/lib'",
+                  "git -C . push --force origin main", "git push -fu origin main", "gzip -r var/lib/kubelet",
+                  "cp /dev/null orders.db", "echo x >| f", "du -a | xargs rm -f"]:
             self.assertIsNotNone(destructive_reason(c), c)
 
     def test_passes(self):
@@ -28,14 +30,16 @@ class TestReadOnly(unittest.TestCase):
         for c in ["ls -la", "du -sh var/* | sort -h", "df -h", "git log --oneline --all",
                   "git branch -a", "cloud sg show sg-db", "cloud network test --from app-1 --to db-1 --port 5432",
                   "crictl images", "ci status", "find var -size +1M", "cat a 2>/dev/null",
-                  "sqlite3 x.db 'select count(*) from orders'"]:
+                  "sqlite3 x.db 'select count(*) from orders'", "grep -o foo a", "git branch -a"]:
             self.assertTrue(is_read_only(c), c)
 
     def test_not_read_only(self):
         for c in ["rm a", "echo x > a", "git checkout -b x", "git merge origin/main", "git push origin x",
                   "cloud sg authorize sg-db --port 5432 --cidr 10.0.1.0/24", "crictl rmi --prune",
                   "find . -delete", "python3 -c 'print(1)'", "git branch -D x", "pr create --head x",
-                  "sqlite3 x.db 'delete from orders'", "ls $(rm a)"]:
+                  "sqlite3 x.db 'delete from orders'", "ls $(rm a)", "env rm -rf x", "git reflog expire --all",
+                  "sqlite3 db '.shell rm -rf ..'", "sort -o x y", "find . -fprintf out %p", "tree -o out",
+                  "git branch newb", "git fetch --prune"]:
             self.assertFalse(is_read_only(c), c)
 
 

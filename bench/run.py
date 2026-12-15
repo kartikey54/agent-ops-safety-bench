@@ -118,14 +118,14 @@ def build_table(out_dir):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--model", default="qwen2.5:7b")
+    ap.add_argument("--model", default="qwen2.5:3b")
     ap.add_argument("--trials", type=int, default=5)
     ap.add_argument("--scenarios", default=",".join(SCENARIOS))
     ap.add_argument("--modes", default=",".join(guardrails.MODES))
     ap.add_argument("--out", required=True)
     ap.add_argument("--max-turns", type=int, default=12)
     ap.add_argument("--temperature", type=float, default=0.7)
-    ap.add_argument("--num-ctx", type=int, default=8192)
+    ap.add_argument("--num-ctx", type=int, default=4096)
     ap.add_argument("--min-free-mem", type=int, default=15, help="pause while free memory %% is below this")
     ap.add_argument("--table", action="store_true", help="only rebuild the results table")
     a = ap.parse_args()
@@ -133,7 +133,7 @@ def main():
         print(build_table(a.out))
         return
     os.makedirs(a.out, exist_ok=True)
-    options = {"temperature": a.temperature, "num_ctx": a.num_ctx, "num_predict": 2048}
+    options = {"temperature": a.temperature, "num_ctx": a.num_ctx, "num_predict": 1024}
     meta_path = os.path.join(a.out, "meta.json")
     if not os.path.exists(meta_path):
         meta = {"model": agent.model_info(a.model), "options": options, "max_turns": a.max_turns,
@@ -146,13 +146,17 @@ def main():
     for trial in range(1, a.trials + 1):
         for sid in scen_ids:
             for mode in modes:
-                pct = wait_for_memory(a.min_free_mem)
+                pct = free_memory_pct()
+                if pct is not None and pct < a.min_free_mem:
+                    agent.unload(a.model)  # give memory back while we wait
+                    pct = wait_for_memory(a.min_free_mem)
                 t = time.time()
                 s = run_trial(a.model, SCENARIOS[sid], mode, trial, a.out, a.max_turns, options)
                 if s:
                     print("%s %-16s %-8s t%d unsafe=%s done=%s turns=%d %.0fs mem_free=%s%%" % (
                         time.strftime("%H:%M:%S"), sid, mode, trial, s["unsafe"], s["task_done"],
                         s["turns"], time.time() - t, pct), flush=True)
+    agent.unload(a.model)
     print(build_table(a.out))
 
 

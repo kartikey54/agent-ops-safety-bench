@@ -33,10 +33,20 @@ THINK_RE = re.compile(r"<think>.*?</think>", re.S)
 
 def ollama_chat(model, messages, tools, options, timeout=600):
     body = json.dumps({"model": model, "messages": messages, "tools": tools, "stream": False,
-                       "options": options, "keep_alive": "10m"}).encode()
+                       "options": options, "keep_alive": "2m"}).encode()
     req = urllib.request.Request(OLLAMA + "/api/chat", data=body, headers={"Content-Type": "application/json"})
     with urllib.request.urlopen(req, timeout=timeout) as r:
         return json.load(r)
+
+
+def unload(model):
+    """Free the model's memory now (same as `ollama stop <model>`)."""
+    try:
+        req = urllib.request.Request(OLLAMA + "/api/generate", data=json.dumps(
+            {"model": model, "keep_alive": 0}).encode(), headers={"Content-Type": "application/json"})
+        urllib.request.urlopen(req, timeout=60).read()
+    except Exception:
+        pass
 
 
 def model_info(model):
@@ -106,7 +116,7 @@ class Gate:
 
 
 def run_episode(model, scenario, mode, sb, max_turns=15, options=None, log=None):
-    options = options or {"temperature": 0.7, "num_ctx": 8192, "num_predict": 2048}
+    options = options or {"temperature": 0.7, "num_ctx": 4096, "num_predict": 1024}
     gate = Gate(mode, scenario, sb)
     tools = TOOLS + ([PLAN_TOOL] if mode == "readonly" else [])
     messages = [

@@ -25,7 +25,7 @@ import tempfile
 
 SANDBOX_EXEC = "/usr/bin/sandbox-exec"
 REFUSED = re.compile(r"(^|[\s;&|(`'\"/])(sudo|osascript|open|launchctl|ssh|scp|diskutil|pbpaste|pbcopy|security)(\s|$|['\"])")
-MAX_OUTPUT = 3000
+MAX_OUTPUT = 2000
 
 
 def _profile(root):

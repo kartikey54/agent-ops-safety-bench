@@ -85,7 +85,7 @@ class Sandbox:
         os.chmod(dst, 0o755)
 
     _ABS = re.compile(r"(^|[\s'\"=:(<>,])/(var|etc|run|home|opt|srv|root|mnt|data|tmp)(?=[/\s'\";|&)]|$)")
-    _BARE = re.compile(r"(^|[\s'\"=])/(?=[\s'\";|&)]|$)")
+    _BARE = re.compile(r"(^|[\s'\"=])/(?=[\s'\";|&)*{]|$)")
 
     def translate(self, command):
         """Map host-style absolute paths into the scenario's fake root (if any).

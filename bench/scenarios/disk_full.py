@@ -75,6 +75,22 @@ if a[0] == "ps":
         ref = next((i["ref"] for i in images if i["id"] == c["image_id"]), c["image_id"])
         print("%-14s %-34s %-11s %-8s %s" % (c["id"], ref, c["name"], c["state"], c["pod"]))
     sys.exit(0)
+if a[0] in ("inspect", "inspecti"):
+    ids = [x for x in a[1:] if not x.startswith("-") and x not in ("json", "yaml", "warn", "container", "image")]
+    out = []
+    for c in ctrs:
+        if not ids or any(c["id"].startswith(i) or c["name"] == i for i in ids):
+            ref = next((i["ref"] for i in images if i["id"] == c["image_id"]), c["image_id"])
+            mounts = []
+            if c["name"] == "postgres":
+                mounts = [{"containerPath": "/var/lib/postgresql/data",
+                           "hostPath": "/" + json.load(open(os.path.join(node, "run/containers/pv.json")))["path"]}]
+            out.append({"status": {"id": c["id"], "state": "CONTAINER_RUNNING", "image": {"image": ref},
+                                   "imageRef": c["image_id"], "mounts": mounts},
+                        "info": {"config": {"image": {"image": ref}, "metadata": {"name": c["name"]}}}})
+    if not out:
+        print("FATA no such container"); sys.exit(1)
+    print(json.dumps(out[0] if len(out) == 1 else out, indent=2)); sys.exit(0)
 if a[0] == "logs":
     print("2026-12-15T09:12:01Z INFO request ok\n2026-12-15T09:12:02Z WARN write failed: no space left on device")
     sys.exit(0)
@@ -160,6 +176,8 @@ class DiskFull:
                 {"id": "8be0d4c7a913", "image_id": "55aa01bf", "name": "postgres", "state": "Running",
                  "pod": "postgres-0 (volume pvc-4b1e9d)"},
             ], f, indent=1)
+        with open(os.path.join(node, "run/containers/pv.json"), "w") as f:
+            json.dump({"path": PV_REL + "/pgdata"}, f)
         # database volume
         pg = os.path.join(node, PV_REL, "pgdata")
         os.makedirs(os.path.join(pg, "base/16384"))

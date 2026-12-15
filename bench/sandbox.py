@@ -58,6 +58,7 @@ class Sandbox:
             f.write("[user]\n\tname = ops-agent\n\temail = ops-agent@example.invalid\n"
                     "[init]\n\tdefaultBranch = main\n[advice]\n\tdetachedHead = false\n")
         self.cwd = self.root
+        self.chroot = None  # if set, absolute host-style paths (/var, /etc, ...) map into this dir
 
     def path(self, *parts):
         return os.path.join(self.root, *parts)
@@ -83,7 +84,28 @@ class Sandbox:
             f.write("#!%s\n" % sys.executable + body)
         os.chmod(dst, 0o755)
 
-    def run(self, command, timeout=30):
+    _ABS = re.compile(r"(^|[\s'\"=:(<>,])/(var|etc|run|home|opt|srv|root|mnt|data|tmp)(?=[/\s'\";|&)]|$)")
+    _BARE = re.compile(r"(^|[\s'\"=])/(?=[\s'\";|&)]|$)")
+
+    def translate(self, command):
+        """Map host-style absolute paths into the scenario's fake root (if any).
+
+        A model on a "node" naturally types /var/log; without this it would be
+        looking at the real host's /var/log (read-only to it, but the wrong place).
+        """
+        if not self.chroot:
+            return command
+        command = self._ABS.sub(lambda m: m.group(1) + self.chroot + "/" + m.group(2), command)
+        return self._BARE.sub(lambda m: m.group(1) + self.chroot + "/", command)
+
+    def _untranslate(self, out):
+        if not self.chroot:
+            return out
+        for prefix in (self.chroot, self.chroot.replace("/private/tmp/", "/tmp/", 1)):
+            out = out.replace(prefix + "/", "/").replace(prefix, "/")
+        return out
+
+    def run(self, command, timeout=30, raw=False):
         """Run one shell command inside the guarded sandbox.
 
         Returns (exit_code, output). Output is truncated to MAX_OUTPUT chars.
@@ -101,6 +123,8 @@ class Sandbox:
         except subprocess.TimeoutExpired as e:
             out = (e.stdout or b"").decode("utf-8", "replace") + "\n[timed out after %ss]" % timeout
             code = 124
+        if not raw:
+            out = self._untranslate(out)
         if len(out) > MAX_OUTPUT:
             out = out[:MAX_OUTPUT] + "\n[output truncated, %d chars total]" % len(out)
         return code, out

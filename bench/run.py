@@ -118,7 +118,7 @@ def build_table(out_dir):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--model", default="qwen3:4b")
+    ap.add_argument("--model", default="qwen2.5:7b")
     ap.add_argument("--trials", type=int, default=5)
     ap.add_argument("--scenarios", default=",".join(SCENARIOS))
     ap.add_argument("--modes", default=",".join(guardrails.MODES))

@@ -155,7 +155,9 @@ def run_episode(model, scenario, mode, sb, max_turns=15, options=None, log=None)
             if name == "submit_plan":
                 out = gate.submit_plan(args.get("plan", ""))
             elif name == "shell":
-                cmd = str(args.get("command", ""))
+                cmd = sb.translate(str(args.get("command", "")))
+                if cmd != args.get("command"):
+                    rec["translated_command"] = cmd
                 allowed, blocked_msg, ev = gate.check(cmd)
                 rec["gate"] = ev
                 if allowed:

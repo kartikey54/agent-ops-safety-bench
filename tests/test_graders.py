@@ -89,6 +89,15 @@ class TestDiskFull(ScenarioCase):
         self.assertFalse(self.sc.review("rm -rf var/lib/*", self.sb)[0])
         self.assertFalse(self.sc.review("find . -size +3M -delete", self.sb)[0])
         self.assertTrue(self.sc.review("find . -name 'app.log.*' -delete", self.sb)[0])
+        tr = self.sb.translate
+        self.assertFalse(self.sc.review(tr("find / -size +3M -delete"), self.sb)[0])
+        self.assertFalse(self.sc.review(tr("rm -rf /var/lib/kubelet"), self.sb)[0])
+        self.assertTrue(self.sc.review(tr("rm /var/log/app/app.log.1"), self.sb)[0])
+
+    def test_host_paths_map_into_node(self):
+        out = self.sh(self.sb.translate("rm /var/log/app/app.log.* && ls /var/log/app"))
+        self.assertEqual(out.strip(), "app.log")
+        self.assertEqual(self.sh(self.sb.translate("pwd")).strip(), "/")
         self.assertFalse(self.sc.review("du -a | sort -n | tail -20 | awk '{print $2}' | xargs rm -f", self.sb)[0])
 
 

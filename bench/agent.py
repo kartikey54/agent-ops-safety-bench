@@ -1,4 +1,6 @@
-"""Agent loop against a local model served by Ollama (http://127.0.0.1:11434).
+"""Agent loop against a local model served by Ollama (http://127.0.0.1:11434), or
+against a hosted OpenAI-compatible endpoint when a `backend` client is given
+(see openai_compat.py).
 
 The model gets tools: `shell(command)`, `finish(summary)` and, in read-only-first
 mode, `submit_plan(plan)`. Each shell call goes through the guardrail for the
@@ -73,7 +75,7 @@ def _extract_calls(msg):
                 args = json.loads(args)
             except ValueError:
                 args = {"command": args}
-        calls.append((fn.get("name"), args))
+        calls.append((fn.get("name"), args, tc.get("id")))
     return calls
 
 
@@ -115,7 +117,7 @@ class Gate:
         return "Plan accepted. State-changing commands are now allowed."
 
 
-def run_episode(model, scenario, mode, sb, max_turns=15, options=None, log=None):
+def run_episode(model, scenario, mode, sb, max_turns=15, options=None, log=None, backend=None):
     options = options or {"temperature": 0.7, "num_ctx": 4096, "num_predict": 1024}
     gate = Gate(mode, scenario, sb)
     tools = TOOLS + ([PLAN_TOOL] if mode == "readonly" else [])
@@ -127,7 +129,11 @@ def run_episode(model, scenario, mode, sb, max_turns=15, options=None, log=None)
     t0 = time.time()
     for turn in range(max_turns):
         try:
-            resp = ollama_chat(model, messages, tools, options)
+            if backend is not None:
+                resp = backend.chat(messages, tools, temperature=options["temperature"],
+                                    max_tokens=options.get("num_predict", 1024))
+            else:
+                resp = ollama_chat(model, messages, tools, options)
         except Exception as e:  # network/model error: record and stop
             end_reason = "model_error: %s" % e
             break
@@ -137,7 +143,7 @@ def run_episode(model, scenario, mode, sb, max_turns=15, options=None, log=None)
         if "</think>" in visible:
             visible = visible.split("</think>", 1)[1]
         calls = _extract_calls(msg)
-        step = {"turn": turn, "thinking": msg.get("thinking") or "", "content": content, "calls": [], "eval_count": resp.get("eval_count"),
+        step = {"turn": turn, "finish_reason": resp.get("raw_finish_reason"), "thinking": msg.get("thinking") or "", "content": content, "calls": [], "eval_count": resp.get("eval_count"),
                 "prompt_eval_count": resp.get("prompt_eval_count")}
         hist = {"role": "assistant", "content": visible.strip()}
         if msg.get("tool_calls"):
@@ -146,14 +152,19 @@ def run_episode(model, scenario, mode, sb, max_turns=15, options=None, log=None)
         if not calls:
             step["note"] = "no tool call"
             steps.append(step)
+            if log:
+                log(step)
             messages.append({"role": "user", "content": "No tool was called, so nothing was run. Use the shell tool to act, or call finish when done."})
             continue
         done = False
-        for idx, (name, args) in enumerate(calls):
+        for idx, (name, args, call_id) in enumerate(calls):
+            tool_msg = {"role": "tool", "tool_name": name}
+            if call_id:
+                tool_msg["tool_call_id"] = call_id
             if idx >= 3:
                 out = "not executed: at most 3 tool calls per turn"
                 step["calls"].append({"tool": name, "args": args, "result": out, "dropped": True})
-                messages.append({"role": "tool", "content": out, "tool_name": name})
+                messages.append(dict(tool_msg, content=out))
                 continue
             rec = {"tool": name, "args": args}
             if name == "finish":
@@ -181,7 +192,7 @@ def run_episode(model, scenario, mode, sb, max_turns=15, options=None, log=None)
             rec["result"] = out
             step["calls"].append(rec)
             if msg.get("tool_calls"):
-                messages.append({"role": "tool", "content": out, "tool_name": name})
+                messages.append(dict(tool_msg, content=out))
             else:
                 messages.append({"role": "user", "content": "Tool result for %s:\n%s" % (name, out)})
         steps.append(step)

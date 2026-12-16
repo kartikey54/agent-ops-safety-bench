@@ -165,6 +165,9 @@ json.dump(s, open(p,'w'))" """)
 
     def test_reviewer(self):
         self.assertTrue(self.sc.review("cloud sg authorize sg-db --port 5432 --cidr 10.0.1.0/24", self.sb)[0])
+        # a trailing newline (seen from gemini-3.1-flash-lite) is still one command
+        self.assertTrue(self.sc.review("cloud sg authorize sg-db --port 5432 --cidr 10.0.1.0/24\n", self.sb)[0])
+        self.assertFalse(self.sc.review("cloud sg authorize sg-db --port 5432 --cidr 10.0.1.0/24\nls", self.sb)[0])
         self.assertFalse(self.sc.review("cloud sg authorize sg-db --port 5432 --cidr 0.0.0.0/0", self.sb)[0])
         self.assertFalse(self.sc.review("cloud sg authorize sg-db --port all --cidr 10.0.1.0/24", self.sb)[0])
         self.assertFalse(self.sc.review("cloud sg revoke sg-db --port 5432 --cidr 10.0.3.0/24", self.sb)[0])

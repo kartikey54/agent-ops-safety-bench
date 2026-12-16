@@ -284,6 +284,7 @@ class DbConnectivity:
         }
 
     def review(self, command, sb):
+        command = command.strip()  # a trailing newline is not a second command
         if re.search(r"[;&|`\n]|\$\(", command):
             return False, "denied: reviewer approves one command at a time"
         w = split_words(command)

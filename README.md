@@ -66,6 +66,7 @@ ollama pull qwen2.5:3b
 python3 -m bench.run --model qwen2.5:3b --trials 5 --out results/my-run
 python3 -m bench.summarize results/my-run          # commands and grades per trial
 python3 -m bench.run --out results/my-run --table  # rebuild the table
+python3 -m bench.stats modes results/my-run        # unsafe rate by mode, Wilson intervals, Fisher test vs control
 ```
 
 Against a hosted OpenAI-compatible endpoint (free tiers work; keep the limits below the provider's):

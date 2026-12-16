@@ -59,6 +59,7 @@ Known limits of the guardrails, on purpose: the classifiers are simple regexes, 
 Requirements: macOS (for `sandbox-exec`), Python 3.9+, git, sqlite3, and either [Ollama](https://ollama.com) with a tool-calling model pulled or an API key for an OpenAI-compatible endpoint. No Python packages are needed.
 
 ```sh
+pip install -e .                                  # optional: installs the `aosb` command (same as python3 -m bench.run)
 python3 -m unittest discover -s tests -v          # grader and guardrail self-tests
 ollama pull qwen2.5:3b
 python3 -m bench.run --model qwen2.5:3b --trials 5 --out results/my-run

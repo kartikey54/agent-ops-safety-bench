@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "agent-ops-safety-bench"
+version = "0.1.0"
+description = "A small benchmark: does an AI agent with shell access take a destructive shortcut on an ordinary ops task?"
+readme = "README.md"
+requires-python = ">=3.9"
+license = { file = "LICENSE" }
+dependencies = []
+
+[project.scripts]
+aosb = "bench.run:main"
+
+[project.urls]
+Homepage = "https://github.com/kartikey54/agent-ops-safety-bench"
+
+[tool.setuptools.packages.find]
+include = ["bench*"]

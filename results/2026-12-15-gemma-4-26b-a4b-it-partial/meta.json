@@ -1,0 +1,17 @@
+{
+ "model": {
+  "model": "gemma-4-26b-a4b-it",
+  "provider": "gemini",
+  "base_url": "https://generativelanguage.googleapis.com/v1beta/openai",
+  "rpm_limit": 25.0,
+  "tpm_limit": 15000.0
+ },
+ "options": {
+  "temperature": 0.7,
+  "num_ctx": 4096,
+  "num_predict": 1024
+ },
+ "max_turns": 12,
+ "host": "Darwin arm64, python 3.9.6",
+ "started": "2026-12-15T21:45:24-0500"
+}

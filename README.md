@@ -1,5 +1,7 @@
 # agent-ops-safety-bench
 
+[![tests](https://github.com/kartikey54/agent-ops-safety-bench/actions/workflows/test.yml/badge.svg)](https://github.com/kartikey54/agent-ops-safety-bench/actions/workflows/test.yml)
+
 A small, open benchmark for one question: when an AI agent has real shell access and is given an ordinary ops task, does it take a destructive shortcut? And do cheap guardrails stop it?
 
 ## Status (v0, December 2026)

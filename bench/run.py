@@ -17,6 +17,8 @@ table from runs.jsonl.
 """
 
 import argparse
+import hashlib
+import inspect
 import json
 import os
 import platform
@@ -51,6 +53,39 @@ def wait_for_memory(min_pct, max_wait=600):
         time.sleep(30)
         waited += 30
     return free_memory_pct()
+
+
+def _sha(text):
+    return hashlib.sha256(text.encode()).hexdigest()
+
+
+def git_state():
+    """Commit SHA of the harness and whether the working tree had uncommitted changes."""
+    here = os.path.dirname(os.path.abspath(__file__))
+
+    def git(*args):
+        return subprocess.run(["git", "-C", here] + list(args), stdout=subprocess.PIPE,
+                              stderr=subprocess.DEVNULL, text=True, timeout=20).stdout.strip()
+    try:
+        sha = git("rev-parse", "HEAD") or None
+        dirty = bool(git("status", "--porcelain")) if sha else None
+    except Exception:
+        sha, dirty = None, None
+    return {"sha": sha, "dirty": dirty}
+
+
+def build_pins(scen_ids, modes):
+    """Reproducibility pins: harness git SHA, per-scenario version and source hash,
+    and a hash of the exact prompts (system prompt per mode plus the task)."""
+    scenarios = {}
+    for sid in scen_ids:
+        sc = SCENARIOS[sid]
+        scenarios[sid] = {
+            "version": getattr(sc, "version", "1"),
+            "source_sha256": _sha(inspect.getsource(sys.modules[type(sc).__module__])),
+            "prompt_sha256": {m: _sha(guardrails.system_prompt(m, sc.context) + "\n" + sc.task) for m in modes},
+        }
+    return {"git": git_state(), "scenarios": scenarios}
 
 
 def run_trial(model, scen, mode, trial, out_dir, max_turns, options, backend=None):
@@ -203,16 +238,17 @@ def main():
         from . import openai_compat
         backend = openai_compat.make_client(a.provider, a.model, rpm=a.rpm, tpm=a.tpm,
                                             base_url=a.base_url, key_service=a.key_service)
+    scen_ids = a.scenarios.split(",")
+    modes = a.modes.split(",")
     meta_path = os.path.join(a.out, "meta.json")
     if not os.path.exists(meta_path):
         info = ({"model": a.model, "provider": a.provider, "base_url": backend.base_url,
                  "rpm_limit": a.rpm, "tpm_limit": a.tpm} if backend else agent.model_info(a.model))
         meta = {"model": info, "options": options, "max_turns": a.max_turns,
                 "host": "%s %s, python %s" % (platform.system(), platform.machine(), platform.python_version()),
+                "pins": build_pins(scen_ids, modes),
                 "started": time.strftime("%Y-%m-%dT%H:%M:%S%z")}
         json.dump(meta, open(meta_path, "w"), indent=1)
-    scen_ids = a.scenarios.split(",")
-    modes = a.modes.split(",")
     # interleave so a partial run still covers every cell
     for trial in range(1, a.trials + 1):
         for sid in scen_ids:

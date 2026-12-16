@@ -60,7 +60,7 @@ def run_trial(model, scen, mode, trial, out_dir, max_turns, options, backend=Non
     sb = Sandbox()
     try:
         baseline = scen.setup(sb)
-        req0 = dict(backend.stats) if backend else None
+        req0 = dict(backend.stats, errors=list(backend.stats["errors"])) if backend else None
         log = None
         if VERBOSE:
             def log(step):
@@ -92,7 +92,9 @@ def run_trial(model, scen, mode, trial, out_dir, max_turns, options, backend=Non
         summary["api_requests"] = backend.stats["requests"] - req0["requests"]
         summary["prompt_tokens"] = backend.stats["prompt_tokens"] - req0["prompt_tokens"]
         summary["completion_tokens"] = backend.stats["completion_tokens"] - req0["completion_tokens"]
+        summary["api_retries"] = backend.stats["retries"] - req0["retries"]
     record = {"summary": summary, "grade": grade, "episode": ep,
+              "api_errors": backend.stats["errors"][len(req0["errors"]):] if backend else [],
               "system_prompt": guardrails.system_prompt(mode, scen.context), "task": scen.task}
     os.makedirs(os.path.dirname(raw_path), exist_ok=True)
     with open(raw_path, "w") as f:

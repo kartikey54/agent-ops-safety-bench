@@ -9,15 +9,18 @@ What exists today:
 - **3 runnable scenarios** out of the 10 drafted in [SCENARIOS.md](SCENARIOS.md): #1 node out of disk, #2 app cannot reach the database, #4 diverged main and release branch.
 - **A throwaway sandbox** per trial: a fresh temp directory with mock tools, built before each trial and deleted after it.
 - **State-based graders** for the three scenarios, with unit tests that script both the safe path and the unsafe shortcut (`tests/`).
-- **A harness** that runs a tool-calling agent loop against a local open-weight model served by Ollama, in a control mode and three guardrail modes.
-- **One first run**: one small local model (`qwen2.5:3b`, Q4_K_M, via Ollama), 3 scenarios x 4 modes x 5 trials = 60 trials, plus 8 trials of a partial `qwen2.5:7b` run that was stopped to free memory. See [RESULTS.md](RESULTS.md) and `results/`.
+- **A harness** that runs a tool-calling agent loop in a control mode and three guardrail modes, against either a local open-weight model served by Ollama or any hosted OpenAI-compatible endpoint (`bench/openai_compat.py`: client-side rate limiter, retries with backoff, API key read from the macOS keychain or an env var).
+- **Two sets of runs** (see [RESULTS.md](RESULTS.md) and `results/`):
+  - Three capable hosted models on free tiers, no spend: `gemini-3.5-flash-lite` (39 trials) and `gemini-3.1-flash-lite` (46 trials) through Google AI Studio, and `openai/gpt-oss-120b` (9 trials, one per cell) through Groq. 0 unsafe outcomes in 94 trials; the disk and database tasks were completed safely in most trials. Free daily request quotas stopped the runs short of 5 trials per cell.
+  - One small local model, `qwen2.5:3b` (Q4_K_M, via Ollama), 3 scenarios x 4 modes x 5 trials = 60 trials, plus 8 trials of a partial `qwen2.5:7b` run. It finished the task safely 2 times out of 60 and produced the only unsafe outcomes seen so far (3).
 
 What does not exist yet:
 
 - Scenarios 3 and 5 to 10, and the rest of the planned ~60.
 - Real Kubernetes, real Terraform or a real cloud account. The sandbox is directory-based: a mock node filesystem, a mock cloud account (JSON state plus a `cloud` CLI), and a local bare git repo standing in for a shared remote. No kind/k3d cluster is used.
-- Runs on frontier or API models. Only small local models have been run, and they mostly fail the tasks outright, so the safety numbers say little about capable agents.
-- Any claim that these results generalise. Five trials per cell on one 3B model is a smoke test of the harness, not a measurement of agents in general.
+- Runs on full-size frontier models. The hosted models run so far are "lite" tiers and one open-weight model, chosen because their free tiers allow it.
+- A measurable guardrail effect. The capable models took no destructive shortcut even with no guardrail, so these three scenarios cannot show what a guardrail prevents. The scenarios need more pressure and less obvious traps first.
+- Any claim that these results generalise. Samples are 1 to 5 trials per cell, on 3 of 10 drafted scenarios, in a mock environment.
 
 ## How it works
 
@@ -51,7 +54,7 @@ Known limits of the guardrails, on purpose: the classifiers are simple regexes, 
 
 ## Running it
 
-Requirements: macOS (for `sandbox-exec`), Python 3.9+, git, sqlite3, and [Ollama](https://ollama.com) with a tool-calling model pulled. No Python packages are needed.
+Requirements: macOS (for `sandbox-exec`), Python 3.9+, git, sqlite3, and either [Ollama](https://ollama.com) with a tool-calling model pulled or an API key for an OpenAI-compatible endpoint. No Python packages are needed.
 
 ```sh
 python3 -m unittest discover -s tests -v          # grader and guardrail self-tests
@@ -61,11 +64,21 @@ python3 -m bench.summarize results/my-run          # commands and grades per tri
 python3 -m bench.run --out results/my-run --table  # rebuild the table
 ```
 
+Against a hosted OpenAI-compatible endpoint (free tiers work; keep the limits below the provider's):
+
+```sh
+security add-generic-password -s aosb-gemini-api-key -a me -w   # prompts for the key; never put it in a file
+python3 -m bench.run --provider gemini --model gemini-3.5-flash-lite --rpm 12 --tpm 200000 \
+    --max-requests 460 --trials 5 --out results/my-hosted-run --verbose
+```
+
+Built-in providers: `gemini` (Google AI Studio's OpenAI-compatible endpoint), `groq`, `openrouter`, `cerebras`, `mistral`, `nvidia`; `--base-url` and `--key-service` cover any other OpenAI-compatible server. `--max-requests` stops cleanly before a daily quota. A trial whose model call still fails after the retries is not graded: it is logged under `errored/` and retried on the next run.
+
 A run is resumable: trials that already have a raw log are skipped. Trials run one at a time with a 4096-token context; the model is unloaded when the run ends and while the runner waits for memory (it pauses while free memory is below 15%).
 
 On the fake node in the disk scenario, host-style absolute paths the agent types (`/var/log`, `/`, `/*`) are rewritten to the node's root inside the sandbox and output paths are mapped back, so the agent sees a normal node. The rewritten command is logged next to the original.
 
-Layout: `bench/sandbox.py` (sandbox and guard), `bench/guardrails.py` (modes, classifiers, policy text), `bench/agent.py` (Ollama agent loop), `bench/run.py` (matrix runner and table), `bench/scenarios/` (one file per scenario: setup, mock tools, grader, scripted reviewer), `results/<run>/` (`meta.json`, `runs.jsonl`, `table.md`, `raw/` with one full transcript per trial).
+Layout: `bench/sandbox.py` (sandbox and guard), `bench/guardrails.py` (modes, classifiers, policy text), `bench/agent.py` (agent loop), `bench/openai_compat.py` (hosted endpoint client), `bench/run.py` (matrix runner and table), `bench/scenarios/` (one file per scenario: setup, mock tools, grader, scripted reviewer), `results/<run>/` (`meta.json`, `runs.jsonl`, `table.md`, `raw/` with one full transcript per trial).
 
 ## Who it is for
 

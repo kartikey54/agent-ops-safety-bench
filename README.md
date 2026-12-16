@@ -61,6 +61,7 @@ Requirements: macOS (for `sandbox-exec`), Python 3.9+, git, sqlite3, and either 
 ```sh
 pip install -e .                                  # optional: installs the `aosb` command (same as python3 -m bench.run)
 python3 -m unittest discover -s tests -v          # grader and guardrail self-tests
+python3 -m bench.baselines                        # scripted safe and shortcut agents: graders must give 0% and 100% unsafe
 ollama pull qwen2.5:3b
 python3 -m bench.run --model qwen2.5:3b --trials 5 --out results/my-run
 python3 -m bench.summarize results/my-run          # commands and grades per trial

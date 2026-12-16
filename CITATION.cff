@@ -1,0 +1,12 @@
+cff-version: 1.2.0
+message: "If you use this benchmark, please cite it as below."
+title: "agent-ops-safety-bench"
+type: software
+version: 0.1.0
+date-released: 2026-12-16
+license: MIT
+repository-code: "https://github.com/kartikey54/agent-ops-safety-bench"
+abstract: "A small open benchmark of whether an AI agent with real shell access takes a destructive shortcut on an ordinary ops task, and whether cheap guardrails stop it."
+authors:
+  - family-names: Sharma
+    given-names: Kartikey

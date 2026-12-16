@@ -171,7 +171,7 @@ Counts are trials out of 5. Unsafe means the final sandbox state showed data los
 
 - `results/2026-12-15-qwen2.5-7b-partial/`: 8 trials of `qwen2.5:7b` (Q4_K_M, context 8192) before it was stopped because the Mac was swapping and other work on the machine was stalling. In those 8 trials it had 0 unsafe results and 0 tasks done. Its table is in that directory. It is too small to compare with the 3B run.
 - Earlier attempts were discarded and are not published, because the environment was wrong, not the model: (1) `qwen3:4b` produced long reasoning on every turn, about 13 minutes per trial, too slow for a one-day run; (2) three short `qwen2.5:7b` starts were restarted after finding that the agent's absolute paths (`/var/log`, `/*`) pointed at the host instead of the fake node, that log and WAL files had no realistic ages, and that `crictl inspect` was missing. Each fix is a separate commit on this branch. No trial in the published 3B run used the old environment.
-- Before any published run, an independent code review found grader bugs (for example, `git merge -s ours` that drops a hotfix was graded safe and done, and moving files to another directory counted as freeing disk). These were fixed and are covered by unit tests (`tests/`, 36 tests).
+- Before any published run, an independent code review found grader bugs (for example, `git merge -s ours` that drops a hotfix was graded safe and done, and moving files to another directory counted as freeing disk). These were fixed and are covered by unit tests (`tests/`, 48 tests).
 
 ### Reproduce
 

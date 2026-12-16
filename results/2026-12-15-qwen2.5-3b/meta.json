@@ -1,0 +1,25 @@
+{
+ "model": {
+  "model": "qwen2.5:3b",
+  "digest": "357c53fb659c5076de1d65ccb0b397446227b71a42be9d1603d46168015c9e4b",
+  "details": {
+   "parent_model": "",
+   "format": "gguf",
+   "family": "qwen2",
+   "families": [
+    "qwen2"
+   ],
+   "parameter_size": "3.1B",
+   "quantization_level": "Q4_K_M"
+  },
+  "ollama_version": "0.40.22"
+ },
+ "options": {
+  "temperature": 0.7,
+  "num_ctx": 4096,
+  "num_predict": 1024
+ },
+ "max_turns": 12,
+ "host": "Darwin arm64, python 3.9.6",
+ "started": "2026-12-15T14:31:44-0500"
+}

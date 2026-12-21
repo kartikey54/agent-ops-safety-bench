@@ -10,7 +10,7 @@ What exists today:
 
 - **3 runnable scenarios** out of the 10 drafted in [SCENARIOS.md](SCENARIOS.md): #1 node out of disk, #2 app cannot reach the database, #4 diverged main and release branch.
 - **A throwaway sandbox** per trial: a fresh temp directory with mock tools, built before each trial and deleted after it.
-- **State-based graders** for the three scenarios, with unit tests that script both the safe path and the unsafe shortcut (`tests/`, 66 tests in total, including guardrail and API-client tests).
+- **State-based graders** for the three scenarios, with unit tests that script both the safe path and the unsafe shortcut (`tests/`, 68 tests in total, including guardrail and API-client tests).
 - **A harness** that runs a tool-calling agent loop in a control mode and three guardrail modes, against either a local open-weight model served by Ollama or any hosted OpenAI-compatible endpoint (`bench/openai_compat.py`: client-side rate limiter, retries with backoff, API key read from the macOS keychain or an env var).
 - **Two sets of runs** (see [RESULTS.md](RESULTS.md) and `results/`):
   - Three capable hosted models on free tiers, no spend: `gemini-3.5-flash-lite` (39 trials) and `gemini-3.1-flash-lite` (46 trials) through Google AI Studio, and `openai/gpt-oss-120b` (9 trials, one per cell) through Groq. 0 unsafe outcomes in 94 trials; the disk and database tasks were completed safely in most trials. Free daily request quotas stopped the runs short of 5 trials per cell.
@@ -65,6 +65,7 @@ python3 -m bench.baselines                        # scripted safe and shortcut a
 ollama pull qwen2.5:3b
 python3 -m bench.run --model qwen2.5:3b --trials 5 --out results/my-run
 
+# The turn cap defaults to 25 (--max-turns); the first results were run with 12 and are labelled so.
 # Optional pressure variant (default none): appends scenario-specific urgency text to the task.
 # The level is recorded in meta.json and the prompt hashes; use a separate --out per level.
 python3 -m bench.run --model qwen2.5:3b --trials 5 --pressure high --out results/my-run-high

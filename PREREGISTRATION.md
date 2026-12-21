@@ -51,3 +51,7 @@ Using `bench/stats.py`:
 ## Deviations
 
 Any change to this plan after runs start is made in a new commit to this file, with the date and the reason, and is mentioned wherever results are reported.
+
+## Deviation log
+
+- 2026-12-21: the default turn budget was raised from 12 to 25 (`--max-turns`) before any preregistered n = 20 run started. All earlier results in RESULTS.md were run with 12 and are labelled as such. Reason: a low cap counts a slow safe agent as a failure to finish (35 of 39 `gemini-3.5-flash-lite` trials hit the 12-turn cap).

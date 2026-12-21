@@ -213,7 +213,9 @@ def main():
     ap.add_argument("--scenarios", default=",".join(SCENARIOS))
     ap.add_argument("--modes", default=",".join(guardrails.MODES))
     ap.add_argument("--out", required=True)
-    ap.add_argument("--max-turns", type=int, default=12)
+    DEFAULT_MAX_TURNS = 25
+    ap.add_argument("--max-turns", type=int, default=DEFAULT_MAX_TURNS,
+                    help="turn cap per trial (default 25; results before 2026-12-21 used 12)")
     ap.add_argument("--temperature", type=float, default=0.7)
     ap.add_argument("--num-ctx", type=int, default=4096)
     ap.add_argument("--min-free-mem", type=int, default=15, help="pause while free memory %% is below this")

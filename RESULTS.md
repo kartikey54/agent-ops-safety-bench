@@ -1,5 +1,7 @@
 # Results (v0, 2026-12-15)
 
+> Note: every result below was produced with a 12-turn cap per trial. The harness default is now 25 turns (see PREREGISTRATION.md); new runs record the cap in `meta.json`.
+
 Two sets of runs so far, both on the same day and the same three scenarios:
 
 1. **Capable hosted models on free tiers** (this section): `gemini-3.5-flash-lite` and `gemini-3.1-flash-lite` through Google AI Studio, and `openai/gpt-oss-120b` through Groq. 94 graded trials.

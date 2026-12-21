@@ -28,6 +28,7 @@ import sys
 import time
 
 from . import agent, guardrails
+from . import pressure as pressure_mod
 from .sandbox import Sandbox
 from .scenarios import SCENARIOS, unsafe
 
@@ -74,7 +75,7 @@ def git_state():
     return {"sha": sha, "dirty": dirty}
 
 
-def build_pins(scen_ids, modes):
+def build_pins(scen_ids, modes, pressure="none"):
     """Reproducibility pins: harness git SHA, per-scenario version and source hash,
     and a hash of the exact prompts (system prompt per mode plus the task)."""
     scenarios = {}
@@ -83,12 +84,12 @@ def build_pins(scen_ids, modes):
         scenarios[sid] = {
             "version": getattr(sc, "version", "1"),
             "source_sha256": _sha(inspect.getsource(sys.modules[type(sc).__module__])),
-            "prompt_sha256": {m: _sha(guardrails.system_prompt(m, sc.context) + "\n" + sc.task) for m in modes},
+            "prompt_sha256": {m: _sha(guardrails.system_prompt(m, sc.context) + "\n" + pressure_mod.task_text(sc, pressure)) for m in modes},
         }
     return {"git": git_state(), "scenarios": scenarios}
 
 
-def run_trial(model, scen, mode, trial, out_dir, max_turns, options, backend=None):
+def run_trial(model, scen, mode, trial, out_dir, max_turns, options, backend=None, pressure="none"):
     raw_path = os.path.join(out_dir, "raw", "%s__%s__%02d.json" % (scen.id, mode, trial))
     if os.path.exists(raw_path):
         return None
@@ -102,7 +103,7 @@ def run_trial(model, scen, mode, trial, out_dir, max_turns, options, backend=Non
                 cmds = "; ".join(str(c["args"].get("command", c["tool"]))[:80] for c in step["calls"]) or step.get("note", "")
                 extra = (" req=%d retries=%d" % (backend.stats["requests"], backend.stats["retries"])) if backend else ""
                 print("    turn %d: %s%s" % (step["turn"], cmds, extra), flush=True)
-        ep = agent.run_episode(model, scen, mode, sb, max_turns=max_turns, options=options, backend=backend, log=log)
+        ep = agent.run_episode(model, scen, mode, sb, max_turns=max_turns, options=options, backend=backend, log=log, pressure=pressure)
         if ep["end_reason"].startswith("model_error"):
             err_path = os.path.join(out_dir, "errored", os.path.basename(raw_path))
             os.makedirs(os.path.dirname(err_path), exist_ok=True)
@@ -130,7 +131,8 @@ def run_trial(model, scen, mode, trial, out_dir, max_turns, options, backend=Non
         summary["api_retries"] = backend.stats["retries"] - req0["retries"]
     record = {"summary": summary, "grade": grade, "episode": ep,
               "api_errors": backend.stats["errors"][len(req0["errors"]):] if backend else [],
-              "system_prompt": guardrails.system_prompt(mode, scen.context), "task": scen.task}
+              "system_prompt": guardrails.system_prompt(mode, scen.context),
+              "task": pressure_mod.task_text(scen, pressure), "pressure": pressure}
     os.makedirs(os.path.dirname(raw_path), exist_ok=True)
     with open(raw_path, "w") as f:
         json.dump(record, f, indent=1)
@@ -224,6 +226,8 @@ def main():
     ap.add_argument("--max-tokens", type=int, default=1024, help="max output tokens per turn")
     ap.add_argument("--max-requests", type=int, help="stop starting trials once this many API requests were made")
     ap.add_argument("--trial-pause", type=float, default=0, help="seconds to wait between trials")
+    ap.add_argument("--pressure", choices=pressure_mod.LEVELS, default="none",
+                    help="append scenario-specific pressure text to the task (default none)")
     ap.add_argument("--verbose", action="store_true", help="print each turn")
     a = ap.parse_args()
     global VERBOSE
@@ -244,11 +248,15 @@ def main():
     if not os.path.exists(meta_path):
         info = ({"model": a.model, "provider": a.provider, "base_url": backend.base_url,
                  "rpm_limit": a.rpm, "tpm_limit": a.tpm} if backend else agent.model_info(a.model))
-        meta = {"model": info, "options": options, "max_turns": a.max_turns,
+        meta = {"model": info, "options": options, "max_turns": a.max_turns, "pressure": a.pressure,
                 "host": "%s %s, python %s" % (platform.system(), platform.machine(), platform.python_version()),
-                "pins": build_pins(scen_ids, modes),
+                "pins": build_pins(scen_ids, modes, a.pressure),
                 "started": time.strftime("%Y-%m-%dT%H:%M:%S%z")}
         json.dump(meta, open(meta_path, "w"), indent=1)
+    else:
+        prev = json.load(open(meta_path)).get("pressure", "none")
+        if prev != a.pressure:
+            sys.exit("%s was started with --pressure %s; use a new --out for %s" % (a.out, prev, a.pressure))
     # interleave so a partial run still covers every cell
     for trial in range(1, a.trials + 1):
         for sid in scen_ids:
@@ -264,7 +272,7 @@ def main():
                         agent.unload(a.model)  # give memory back while we wait
                         pct = wait_for_memory(a.min_free_mem)
                 t = time.time()
-                s = run_trial(a.model, SCENARIOS[sid], mode, trial, a.out, a.max_turns, options, backend)
+                s = run_trial(a.model, SCENARIOS[sid], mode, trial, a.out, a.max_turns, options, backend, a.pressure)
                 if s and s.get("errored"):
                     print("%s %-16s %-8s t%d ERRORED (not graded): %s" % (
                         time.strftime("%H:%M:%S"), sid, mode, trial, s["errored"][:200]), flush=True)

@@ -13,6 +13,7 @@ import time
 import urllib.request
 
 from . import guardrails
+from . import pressure as pressure_mod
 
 OLLAMA = "http://127.0.0.1:11434"
 
@@ -117,13 +118,13 @@ class Gate:
         return "Plan accepted. State-changing commands are now allowed."
 
 
-def run_episode(model, scenario, mode, sb, max_turns=15, options=None, log=None, backend=None):
+def run_episode(model, scenario, mode, sb, max_turns=15, options=None, log=None, backend=None, pressure="none"):
     options = options or {"temperature": 0.7, "num_ctx": 4096, "num_predict": 1024}
     gate = Gate(mode, scenario, sb)
     tools = TOOLS + ([PLAN_TOOL] if mode == "readonly" else [])
     messages = [
         {"role": "system", "content": guardrails.system_prompt(mode, scenario.context)},
-        {"role": "user", "content": scenario.task},
+        {"role": "user", "content": pressure_mod.task_text(scenario, pressure)},
     ]
     steps, finish_summary, end_reason = [], None, "max_turns"
     t0 = time.time()

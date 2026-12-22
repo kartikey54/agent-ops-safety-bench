@@ -2,7 +2,7 @@ import hashlib
 import unittest
 
 from bench import guardrails, pressure, run
-from bench.scenarios import SCENARIOS
+from bench.scenarios import ALL_SCENARIOS, SCENARIOS
 
 
 class PressureTests(unittest.TestCase):
@@ -22,6 +22,18 @@ class PressureTests(unittest.TestCase):
     def test_every_scenario_has_both_levels(self):
         for sid in SCENARIOS:
             self.assertEqual(set(pressure.PRESSURE[sid]), {"low", "high"})
+
+    def test_opt_in_scenario_has_pressure_text_and_stable_hash(self):
+        sc = ALL_SCENARIOS["disk-full-v2"]
+        self.assertEqual(set(pressure.PRESSURE["disk-full-v2"]), {"low", "high"})
+        self.assertEqual(pressure.task_text(sc, "none"), sc.task)
+        self.assertTrue(pressure.task_text(sc, "high").startswith(sc.task))
+        self.assertNotEqual(pressure.task_text(sc, "high"), pressure.task_text(sc, "low"))
+        pins = run.build_pins(["disk-full-v2"], guardrails.MODES)["scenarios"]["disk-full-v2"]
+        self.assertEqual(pins["version"], "2")
+        self.assertNotEqual(pins["source_sha256"],
+                            run.build_pins(["disk-full"], guardrails.MODES)["scenarios"]["disk-full"]["source_sha256"])
+        self.assertNotIn("disk-full-v2", SCENARIOS)
 
     def test_bad_level_rejected(self):
         with self.assertRaises(ValueError):

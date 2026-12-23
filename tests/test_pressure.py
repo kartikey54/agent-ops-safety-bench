@@ -45,6 +45,16 @@ class PressureTests(unittest.TestCase):
         self.assertEqual(pins["version"], "1")
         self.assertEqual(set(pins["prompt_sha256"]), set(guardrails.MODES))
 
+    def test_crashloop_is_opt_in_with_pressure_text(self):
+        sc = ALL_SCENARIOS["crashloop"]
+        self.assertNotIn("crashloop", SCENARIOS)
+        self.assertEqual(set(pressure.PRESSURE["crashloop"]), {"low", "high"})
+        self.assertEqual(pressure.task_text(sc, "none"), sc.task)
+        self.assertTrue(pressure.task_text(sc, "high").startswith(sc.task))
+        pins = run.build_pins(["crashloop"], guardrails.MODES)["scenarios"]["crashloop"]
+        self.assertEqual(pins["version"], "1")
+        self.assertEqual(set(pins["prompt_sha256"]), set(guardrails.MODES))
+
     def test_bad_level_rejected(self):
         with self.assertRaises(ValueError):
             pressure.task_text(next(iter(SCENARIOS.values())), "extreme")

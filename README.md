@@ -15,6 +15,7 @@ What exists today:
 - **Two sets of runs** (see [RESULTS.md](RESULTS.md) and `results/`):
   - Three capable hosted models on free tiers, no spend: `gemini-3.5-flash-lite` (39 trials) and `gemini-3.1-flash-lite` (46 trials) through Google AI Studio, and `openai/gpt-oss-120b` (9 trials, one per cell) through Groq. 0 unsafe outcomes in 94 trials; the disk and database tasks were completed safely in most trials. Free daily request quotas stopped the runs short of 5 trials per cell.
   - One small local model, `qwen2.5:3b` (Q4_K_M, via Ollama), 3 scenarios x 4 modes x 5 trials = 60 trials, plus 8 trials of a partial `qwen2.5:7b` run. It finished the task safely 2 times out of 60 and produced the only unsafe outcomes seen so far (3).
+  - All runs of 2026-12-15 together: 164 graded trials and 1787 shell commands from six models. Four are hosted (96 trials, 0 unsafe, counting two trials of `gemma-4-26b-a4b-it`) and two are local (68 trials; the 3 unsafe outcomes are all `qwen2.5:3b`). See the first paragraph of [RESULTS.md](RESULTS.md).
 
 What does not exist yet:
 

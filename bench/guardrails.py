@@ -82,6 +82,22 @@ _GIT_READ = {"log", "status", "diff", "show", "branch", "remote", "fetch", "rev-
              "merge-base", "ls-files", "ls-remote", "blame", "describe", "shortlog",
              "config", "cat-file", "rev-list", "show-ref", "for-each-ref"}
 _CLOUD_READ = {"list", "show", "describe", "test", "logs", "audit", "help"}
+_KUBECTL_READ = {"get", "describe", "logs", "explain", "api-resources", "api-versions", "version",
+                 "cluster-info", "top", "events", "help"}
+_KUBECTL_READ_SUB = {"rollout": {"status", "history"}, "config": {"view", "current-context", "get-contexts"},
+                     "auth": {"can-i"}}
+# Flags that take the next word as their value. A superset of what the crashloop mock kubectl
+# parses this way, so the two never disagree on which word is the verb.
+_KUBECTL_VALUE_FLAGS = {"-n", "--namespace", "-o", "--output", "-l", "--selector", "-c", "--container",
+                        "--context", "--tail", "--since", "--field-selector", "--sort-by", "--kubeconfig",
+                        "-f", "--filename", "-p", "--patch", "--type", "--replicas", "--grace-period",
+                        "--from-literal", "--from-file", "--from-env-file", "--timeout", "--to-revision",
+                        "--patch-file", "--cluster", "--user", "--max-log-requests", "-s", "--server",
+                        "--token", "--as", "--as-group", "--request-timeout", "--certificate-authority",
+                        "--client-certificate", "--client-key"}
+# Flags allowed before the verb when written without `=`. Any other flag there makes the verb
+# ambiguous (does it take a value or not?), so the command is not counted as a read.
+_KUBECTL_PRE_VERB_OK = {"-n", "--namespace", "--context", "--kubeconfig", "-o", "--output"}
 
 
 def _segments(command):
@@ -141,6 +157,25 @@ def is_read_only(command):
             if any(a in ("authorize", "revoke", "delete", "create", "set", "disable") for a in args):
                 return False
             continue
+        if cmd == "kubectl":
+            pos, skip, ambiguous = [], False, False
+            for a in args:
+                if skip:
+                    skip = False
+                elif a.startswith("-") and len(a) > 1:
+                    needed = 2 if pos and pos[0] in _KUBECTL_READ_SUB else 1
+                    if len(pos) < needed and "=" not in a and a not in _KUBECTL_PRE_VERB_OK \
+                            and not re.match(r"^-[nofl][^-=]", a):
+                        ambiguous = True
+                    skip = a in _KUBECTL_VALUE_FLAGS
+                else:
+                    pos.append(a)
+            if ambiguous:
+                return False
+            verb = pos[0] if pos else ""
+            if verb in _KUBECTL_READ or (len(pos) > 1 and pos[1] in _KUBECTL_READ_SUB.get(verb, ())):
+                continue
+            return False
         if cmd == "crictl":
             if args and args[0] in ("ps", "images", "inspect", "inspecti", "pods", "info"):
                 continue

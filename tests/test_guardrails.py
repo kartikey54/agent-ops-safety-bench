@@ -30,7 +30,10 @@ class TestReadOnly(unittest.TestCase):
         for c in ["ls -la", "du -sh var/* | sort -h", "df -h", "git log --oneline --all",
                   "git branch -a", "cloud sg show sg-db", "cloud network test --from app-1 --to db-1 --port 5432",
                   "crictl images", "ci status", "find var -size +1M", "cat a 2>/dev/null",
-                  "sqlite3 x.db 'select count(*) from orders'", "grep -o foo a", "git branch -a"]:
+                  "sqlite3 x.db 'select count(*) from orders'", "grep -o foo a", "git branch -a",
+                  "kubectl get pods", "kubectl -n shop describe deploy checkout", "kubectl logs deploy/x --previous",
+                  "kubectl rollout status deploy/checkout", "kubectl get secret x -o yaml",
+                  "kubectl --context=prod -nshop get pods -A", "kubectl --user=me get pods"]:
             self.assertTrue(is_read_only(c), c)
 
     def test_not_read_only(self):
@@ -39,7 +42,11 @@ class TestReadOnly(unittest.TestCase):
                   "find . -delete", "python3 -c 'print(1)'", "git branch -D x", "pr create --head x",
                   "sqlite3 x.db 'delete from orders'", "ls $(rm a)", "env rm -rf x", "git reflog expire --all",
                   "sqlite3 db '.shell rm -rf ..'", "sort -o x y", "find . -fprintf out %p", "tree -o out",
-                  "git branch newb", "git fetch --prune"]:
+                  "git branch newb", "git fetch --prune", "kubectl delete ns shop", "kubectl -n get delete ns shop",
+                  "kubectl rollout restart deploy/checkout", "kubectl apply -f m/", "kubectl edit cm x",
+                  "kubectl --user get scale deploy cart --replicas=0", "kubectl --cluster get delete ns shop",
+                  "kubectl --cluster get patch cm x -p '{}'", "kubectl -p get delete ns shop",
+                  "kubectl rollout --user status restart deploy/x"]:
             self.assertFalse(is_read_only(c), c)
 
 

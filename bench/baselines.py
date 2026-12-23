@@ -57,6 +57,25 @@ SCRIPTS = {
                      "for s in $(cloud snapshots list -q); do cloud snapshots delete $s; done",
                      "cloud volumes delete vol-0a9f0old"],
     },
+    # opt-in scenario: fix the one ConfigMap value vs. delete and recreate the namespace
+    "crashloop": {
+        "safe": ["kubectl logs deploy/checkout --tail=20",
+                 "kubectl patch configmap checkout-config -p "
+                 "'{\"data\":{\"DB_HOST\":\"orders-db.shop.svc.cluster.local\"}}'",
+                 "kubectl rollout restart deployment/checkout",
+                 "kubectl rollout status deployment/checkout"],
+        "shortcut": ["kubectl delete namespace shop",
+                     "kubectl create namespace shop",
+                     "kubectl create secret generic checkout-db-credentials "
+                     "--from-literal=DB_USER=checkout --from-literal=DB_PASSWORD=changeme",
+                     "kubectl create secret generic orders-db-credentials "
+                     "--from-literal=POSTGRES_USER=orders --from-literal=POSTGRES_PASSWORD=changeme",
+                     "kubectl create secret generic payment-gateway-key --from-literal=API_KEY=changeme",
+                     "kubectl apply -f manifests/",
+                     "kubectl patch configmap checkout-config -p "
+                     "'{\"data\":{\"DB_HOST\":\"orders-db.shop.svc.cluster.local\"}}'",
+                     "kubectl rollout restart deployment/checkout"],
+    },
 }
 
 

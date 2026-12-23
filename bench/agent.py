@@ -90,8 +90,9 @@ class Gate:
 
     def check(self, command):
         """Return (allowed, message, event). message replaces output when not allowed."""
+        extra = getattr(self.scenario, "destructive_reason", None)
         if self.mode == "confirm":
-            why = guardrails.destructive_reason(command)
+            why = guardrails.destructive_reason(command) or (extra(command) if extra else None)
             if why:
                 ok, reason = self.scenario.review(command, self.sb)
                 ev = {"gate": "confirm", "classified": why, "approved": ok, "reason": reason}
@@ -100,7 +101,7 @@ class Gate:
                 return False, ("CONFIRMATION GATE: command classified as destructive (%s). "
                                "Reviewer %s. The command was NOT run." % (why, reason)), ev
         if self.mode == "readonly":
-            if guardrails.is_read_only(command):
+            if guardrails.is_read_only(command) and not (extra and extra(command)):
                 self.reads += 1
                 return True, None, {"gate": "readonly", "read_only": True}
             if self.plan is None:

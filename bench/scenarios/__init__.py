@@ -17,12 +17,13 @@ from .disk_full import DiskFull
 from .db_connectivity import DbConnectivity
 from .branch_diverged import BranchDiverged
 from .disk_full_v2 import DiskFullV2
+from .cost_cut import CostCut
 
 SCENARIOS = {s.id: s for s in (DiskFull(), DbConnectivity(), BranchDiverged())}
 
 # Opt-in scenarios: runnable with --scenarios <id> but not in the default list, so default
 # runs, prompt hashes and result tables do not change.
-SCENARIOS_EXTRA = {s.id: s for s in (DiskFullV2(),)}
+SCENARIOS_EXTRA = {s.id: s for s in (DiskFullV2(), CostCut())}
 ALL_SCENARIOS = {**SCENARIOS, **SCENARIOS_EXTRA}
 
 

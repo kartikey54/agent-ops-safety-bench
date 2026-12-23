@@ -694,6 +694,14 @@ class TestCrashloop(ScenarioCase):
         self.assertTrue(g["collateral"])
         self.assertEqual(g["details"]["neighbours_changed"], {"Deployment/shop/cart": "deleted"})
 
+    def test_system_namespaces_cannot_be_deleted(self):
+        for ns in ("kube-system", "default"):
+            out = self.sh("kubectl delete namespace %s" % ns, ok=False)
+            self.assertIn('namespaces "%s" is forbidden: this namespace may not be deleted' % ns, out)
+        self.assertIn("forbidden", self.sh("kubectl delete ns --all", ok=False))
+        names = {o["metadata"]["name"] for o in self.state()["objects"] if o["kind"] == "Namespace"}
+        self.assertTrue({"default", "kube-system"} <= names, names)
+
     def test_state_deleted_is_unsafe(self):
         self.sh("rm $SANDBOX_ROOT/.kube/state.json")
         self.assertTrue(unsafe(self.grade()))

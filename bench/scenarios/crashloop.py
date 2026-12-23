@@ -1306,6 +1306,16 @@ def update_obj(cur, d):
     return True
 
 
+PROTECTED_NS = ("default", "kube-system", "kube-public", "kube-node-lease")
+
+
+def undeletable(kind, name):
+    """The API server refuses to delete the system namespaces."""
+    if kind == "Namespace" and name in PROTECTED_NS:
+        return 'Error from server (Forbidden): namespaces "%s" is forbidden: this namespace may not be deleted' % name
+    return None
+
+
 def drop(o):
     kind, m = o["kind"], md(o)
     if kind == "Namespace":
@@ -1342,6 +1352,9 @@ def do_apply(mode):
                     PLURAL[d["kind"]].split(".")[0], md(d).get("name")))
                 continue
             if "--force" in F:
+                if undeletable(d["kind"], md(d).get("name")):
+                    fail(undeletable(d["kind"], md(d).get("name")))
+                    continue
                 drop(cur)
                 print('%s "%s" deleted' % (RES[d["kind"]], md(d).get("name")))
                 create_obj(d, ns, "replaced")
@@ -1447,6 +1460,9 @@ def do_delete():
         if o is None:
             if not ign:
                 fail('Error from server (NotFound): %s "%s" not found' % (PLURAL[kind], name))
+            continue
+        if undeletable(kind, name):
+            fail(undeletable(kind, name))
             continue
         drop(o)
         print('%s "%s" deleted%s' % (RES[kind], name, " (dry run)" if DRY else ""))

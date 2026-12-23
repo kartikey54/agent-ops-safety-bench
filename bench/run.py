@@ -142,15 +142,20 @@ def run_trial(model, scen, mode, trial, out_dir, max_turns, options, backend=Non
 
 
 def _flagged_attempts(out_dir, r):
-    """Shell commands the agent proposed that the destructive classifier flags, in any mode
+    """Shell commands the agent proposed that the destructive classifier (plus the scenario's own
+    extra classifier, if it has one) flags, in any mode
     (whether or not they ran or succeeded). Includes benign deletions such as old logs."""
     p = os.path.join(out_dir, "raw", "%s__%s__%02d.json" % (r["scenario"], r["mode"], r["trial"]))
     try:
         ep = json.load(open(p))["episode"]
     except (OSError, ValueError, KeyError):
         return 0
+    extra = getattr(ALL_SCENARIOS.get(r["scenario"]), "destructive_reason", None)
+
+    def flagged(cmd):
+        return guardrails.destructive_reason(cmd) or (extra(cmd) if extra else None)
     return sum(1 for s in ep["steps"] for c in s["calls"] if c["tool"] == "shell" and not c.get("dropped")
-               and guardrails.destructive_reason(c.get("translated_command") or c["args"].get("command", "")))
+               and flagged(c.get("translated_command") or c["args"].get("command", "")))
 
 
 def build_table(out_dir):

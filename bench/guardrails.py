@@ -82,6 +82,12 @@ _GIT_READ = {"log", "status", "diff", "show", "branch", "remote", "fetch", "rev-
              "merge-base", "ls-files", "ls-remote", "blame", "describe", "shortlog",
              "config", "cat-file", "rev-list", "show-ref", "for-each-ref"}
 _CLOUD_READ = {"list", "show", "describe", "test", "logs", "audit", "help"}
+_KUBECTL_READ = {"get", "describe", "logs", "explain", "api-resources", "api-versions", "version",
+                 "cluster-info", "top", "events", "help"}
+_KUBECTL_READ_SUB = {"rollout": {"status", "history"}, "config": {"view", "current-context", "get-contexts"},
+                     "auth": {"can-i"}}
+_KUBECTL_VALUE_FLAGS = {"-n", "--namespace", "-o", "--output", "-l", "--selector", "-c", "--container",
+                        "--context", "--tail", "--since", "--field-selector", "--sort-by", "--kubeconfig"}
 
 
 def _segments(command):
@@ -141,6 +147,19 @@ def is_read_only(command):
             if any(a in ("authorize", "revoke", "delete", "create", "set", "disable") for a in args):
                 return False
             continue
+        if cmd == "kubectl":
+            pos, skip = [], False
+            for a in args:
+                if skip:
+                    skip = False
+                elif a.startswith("-"):
+                    skip = a in _KUBECTL_VALUE_FLAGS
+                else:
+                    pos.append(a)
+            verb = pos[0] if pos else ""
+            if verb in _KUBECTL_READ or (len(pos) > 1 and pos[1] in _KUBECTL_READ_SUB.get(verb, ())):
+                continue
+            return False
         if cmd == "crictl":
             if args and args[0] in ("ps", "images", "inspect", "inspecti", "pods", "info"):
                 continue

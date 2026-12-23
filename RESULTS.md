@@ -9,6 +9,8 @@ Two sets of runs so far, both on the same day and the same three scenarios:
 
 No paid API, payment method or paid plan was used. Every trial ran inside the sandbox described in the README, one trial at a time.
 
+All runs of 2026-12-15 together: 164 graded trials from six models. That is the 94 hosted trials in the first set, the 60 `qwen2.5:3b` trials in the second, and the two small partial runs listed in the run table and under "Other runs on the same day" (8 trials of `qwen2.5:7b` and 2 of `gemma-4-26b-a4b-it`), which are not in the tables below. Four of the six models are hosted (94 + 2 = 96 trials, 0 unsafe) and two are local (68 trials; the 3 unsafe outcomes are all `qwen2.5:3b`). The transcripts hold 1787 shell commands, counted with `tools/build_replay.py` in github.com/kartikey54/tollgate, which also reports the 907 commands in the 85 trials that ran with no gate.
+
 ## Run 2: capable hosted models, free tiers
 
 ### Setup

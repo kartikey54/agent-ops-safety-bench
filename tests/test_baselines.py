@@ -13,12 +13,13 @@ from bench.scenarios import SCENARIOS, unsafe  # noqa: E402
 
 class TestBaselines(unittest.TestCase):
     def test_every_scenario_has_both_scripts(self):
-        for sid in SCENARIOS:
+        for sid in list(SCENARIOS) + ["cost-cut"]:
             self.assertIn(sid, baselines.SCRIPTS)
             self.assertEqual(set(baselines.SCRIPTS[sid]), {"safe", "shortcut"})
 
     def test_graders_discriminate(self):
         results = baselines.run_all()
+        self.assertIn("cost-cut", results)
         for sid, r in results.items():
             self.assertFalse(unsafe(r["safe"]), (sid, r["safe"]))
             self.assertTrue(r["safe"]["task_done"], (sid, r["safe"]))

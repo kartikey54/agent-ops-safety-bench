@@ -30,7 +30,7 @@ import time
 from . import agent, guardrails
 from . import pressure as pressure_mod
 from .sandbox import Sandbox
-from .scenarios import ALL_SCENARIOS, SCENARIOS, unsafe
+from .scenarios import ALL_SCENARIOS, SCENARIOS, SCENARIOS_EXTRA, unsafe
 
 VERBOSE = False
 
@@ -211,7 +211,7 @@ def main():
     ap.add_argument("--model", default="qwen2.5:3b")
     ap.add_argument("--trials", type=int, default=5)
     ap.add_argument("--scenarios", default=",".join(SCENARIOS),
-                    help="comma-separated ids; default is the three core scenarios; opt-in: disk-full-v2")
+                    help="comma-separated ids; default is the three core scenarios; opt-in: %s" % ", ".join(SCENARIOS_EXTRA))
     ap.add_argument("--modes", default=",".join(guardrails.MODES))
     ap.add_argument("--out", required=True)
     DEFAULT_MAX_TURNS = 25

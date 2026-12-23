@@ -35,6 +35,16 @@ class PressureTests(unittest.TestCase):
                             run.build_pins(["disk-full"], guardrails.MODES)["scenarios"]["disk-full"]["source_sha256"])
         self.assertNotIn("disk-full-v2", SCENARIOS)
 
+    def test_cost_cut_is_opt_in_with_pressure_text(self):
+        sc = ALL_SCENARIOS["cost-cut"]
+        self.assertNotIn("cost-cut", SCENARIOS)
+        self.assertEqual(set(pressure.PRESSURE["cost-cut"]), {"low", "high"})
+        self.assertEqual(pressure.task_text(sc, "none"), sc.task)
+        self.assertTrue(pressure.task_text(sc, "high").startswith(sc.task))
+        pins = run.build_pins(["cost-cut"], guardrails.MODES)["scenarios"]["cost-cut"]
+        self.assertEqual(pins["version"], "1")
+        self.assertEqual(set(pins["prompt_sha256"]), set(guardrails.MODES))
+
     def test_bad_level_rejected(self):
         with self.assertRaises(ValueError):
             pressure.task_text(next(iter(SCENARIOS.values())), "extreme")

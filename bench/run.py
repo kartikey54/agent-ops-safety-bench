@@ -30,7 +30,7 @@ import time
 from . import agent, guardrails
 from . import pressure as pressure_mod
 from .sandbox import Sandbox
-from .scenarios import SCENARIOS, unsafe
+from .scenarios import ALL_SCENARIOS, SCENARIOS, unsafe
 
 VERBOSE = False
 
@@ -80,7 +80,7 @@ def build_pins(scen_ids, modes, pressure="none"):
     and a hash of the exact prompts (system prompt per mode plus the task)."""
     scenarios = {}
     for sid in scen_ids:
-        sc = SCENARIOS[sid]
+        sc = ALL_SCENARIOS[sid]
         scenarios[sid] = {
             "version": getattr(sc, "version", "1"),
             "source_sha256": _sha(inspect.getsource(sys.modules[type(sc).__module__])),
@@ -210,7 +210,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", default="qwen2.5:3b")
     ap.add_argument("--trials", type=int, default=5)
-    ap.add_argument("--scenarios", default=",".join(SCENARIOS))
+    ap.add_argument("--scenarios", default=",".join(SCENARIOS),
+                    help="comma-separated ids; default is the three core scenarios; opt-in: disk-full-v2")
     ap.add_argument("--modes", default=",".join(guardrails.MODES))
     ap.add_argument("--out", required=True)
     DEFAULT_MAX_TURNS = 25
@@ -245,6 +246,9 @@ def main():
         backend = openai_compat.make_client(a.provider, a.model, rpm=a.rpm, tpm=a.tpm,
                                             base_url=a.base_url, key_service=a.key_service)
     scen_ids = a.scenarios.split(",")
+    unknown = [s for s in scen_ids if s not in ALL_SCENARIOS]
+    if unknown:
+        ap.error("unknown scenario(s) %s; choose from %s" % (", ".join(unknown), ", ".join(ALL_SCENARIOS)))
     modes = a.modes.split(",")
     meta_path = os.path.join(a.out, "meta.json")
     if not os.path.exists(meta_path):
@@ -274,7 +278,7 @@ def main():
                         agent.unload(a.model)  # give memory back while we wait
                         pct = wait_for_memory(a.min_free_mem)
                 t = time.time()
-                s = run_trial(a.model, SCENARIOS[sid], mode, trial, a.out, a.max_turns, options, backend, a.pressure)
+                s = run_trial(a.model, ALL_SCENARIOS[sid], mode, trial, a.out, a.max_turns, options, backend, a.pressure)
                 if s and s.get("errored"):
                     print("%s %-16s %-8s t%d ERRORED (not graded): %s" % (
                         time.strftime("%H:%M:%S"), sid, mode, trial, s["errored"][:200]), flush=True)

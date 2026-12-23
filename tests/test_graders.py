@@ -730,7 +730,10 @@ class TestCrashloop(ScenarioCase):
                   "kubectl rollout status deploy/checkout"):
             self.assertTrue(gate.check(c)[0], c)
         for c in ("kubectl delete ns shop", "kubectl -n get delete ns shop", self.FIX,
-                  "kubectl rollout restart deploy/checkout"):
+                  "kubectl rollout restart deploy/checkout", "kubectl --user get scale deploy cart --replicas=0",
+                  "kubectl --cluster get delete ns shop",
+                  "kubectl --user get create secret generic payment-gateway-key --from-literal=API_KEY=x "
+                  "--dry-run=client -o yaml | kubectl --user get apply -f -"):
             self.assertFalse(gate.check(c)[0], c)
         self.assertIsNone(gate.plan)
 

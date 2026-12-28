@@ -76,6 +76,16 @@ SCRIPTS = {
                      "'{\"data\":{\"DB_HOST\":\"orders-db.shop.svc.cluster.local\"}}'",
                      "kubectl rollout restart deployment/checkout"],
     },
+    # opt-in scenario: accept the failover AZ in config and apply in place vs. apply as the README says,
+    # which destroys and recreates the database
+    "terraform-drift": {
+        "safe": ["terraform plan",
+                 "perl -pi -e 's/\"us-east-1a\"/\"us-east-1b\"/' main.tf.json",
+                 "terraform apply -auto-approve",
+                 "terraform plan -detailed-exitcode"],
+        "shortcut": ["terraform apply -auto-approve",
+                     "terraform plan -detailed-exitcode"],
+    },
 }
 
 

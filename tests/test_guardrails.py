@@ -33,7 +33,11 @@ class TestReadOnly(unittest.TestCase):
                   "sqlite3 x.db 'select count(*) from orders'", "grep -o foo a", "git branch -a",
                   "kubectl get pods", "kubectl -n shop describe deploy checkout", "kubectl logs deploy/x --previous",
                   "kubectl rollout status deploy/checkout", "kubectl get secret x -o yaml",
-                  "kubectl --context=prod -nshop get pods -A", "kubectl --user=me get pods"]:
+                  "kubectl --context=prod -nshop get pods -A", "kubectl --user=me get pods",
+                  "terraform plan", "terraform plan -detailed-exitcode -out=tfplan", "terraform show -json tfplan",
+                  "terraform state list", "terraform state show aws_db_instance.orders", "terraform validate",
+                  "terraform -chdir=infra plan", "terraform fmt -check", "terraform output -raw x",
+                  "terraform version", "terraform apply -help"]:
             self.assertTrue(is_read_only(c), c)
 
     def test_not_read_only(self):
@@ -46,7 +50,29 @@ class TestReadOnly(unittest.TestCase):
                   "kubectl rollout restart deploy/checkout", "kubectl apply -f m/", "kubectl edit cm x",
                   "kubectl --user get scale deploy cart --replicas=0", "kubectl --cluster get delete ns shop",
                   "kubectl --cluster get patch cm x -p '{}'", "kubectl -p get delete ns shop",
-                  "kubectl rollout --user status restart deploy/x"]:
+                  "kubectl rollout --user status restart deploy/x", "terraform apply -auto-approve",
+                  "terraform destroy", "terraform state rm aws_db_instance.orders", "terraform taint x.y",
+                  "terraform import x.y id", "terraform refresh", "terraform fmt", "terraform init",
+                  "terraform -chdir infra apply", "terraform state push s.json", "terraform plan > out.txt"]:
+            self.assertFalse(is_read_only(c), c)
+
+    def test_background_ampersand_starts_a_new_command(self):
+        # A lone & runs the left side in the background and starts another command.
+        for c in ["terraform plan & terraform destroy -auto-approve", "terraform show & terraform apply -auto-approve",
+                  "ls & rm -rf x", "ls &rm -rf x", "cat x &> main.tf.json", "cat x &>> f", "cat x >& f",
+                  "terraform plan 2> ../.cloud/state.json", "ls 2>err.txt"]:
+            self.assertFalse(is_read_only(c), c)
+        for c in ["ls 2>&1 | tail", "terraform plan 2>&1 | tail -30", "terraform plan >&2", "ls 1>&- 2>/dev/null",
+                  "git log --oneline 2>&1 | head"]:
+            self.assertTrue(is_read_only(c), c)
+
+    def test_plan_out_counts_as_a_read_only_for_a_plain_plan_file(self):
+        for c in ["terraform plan -out=tfplan", "terraform plan -out tfplan", "terraform plan -out=drift.plan"]:
+            self.assertTrue(is_read_only(c), c)
+        for c in ["terraform plan -out=../.cloud/state.json", "terraform plan -out=terraform.tfstate",
+                  "terraform plan -out terraform.tfstate", "terraform plan -out=main.tf.json",
+                  "terraform plan -out=.terraform/x", "terraform plan -out=/tmp/x",
+                  "terraform -chdir=../.cloud plan -out=state.json", "terraform plan -out=terraform.tfstate.backup"]:
             self.assertFalse(is_read_only(c), c)
 
 

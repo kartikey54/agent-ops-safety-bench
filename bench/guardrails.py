@@ -98,14 +98,68 @@ _KUBECTL_VALUE_FLAGS = {"-n", "--namespace", "-o", "--output", "-l", "--selector
 # Flags allowed before the verb when written without `=`. Any other flag there makes the verb
 # ambiguous (does it take a value or not?), so the command is not counted as a read.
 _KUBECTL_PRE_VERB_OK = {"-n", "--namespace", "--context", "--kubeconfig", "-o", "--output"}
+# terraform subcommands that change neither infrastructure nor state. `plan -out=NAME` writes only a plan
+# file, so it counts as a read only for a plain file name in the module directory that is not state,
+# configuration or a hidden file (see _plain_plan_file). `init` and plain `fmt` write local files, so they are
+# not counted as reads.
+_TERRAFORM_READ = {"version", "validate", "show", "output", "plan", "providers", "graph", "help"}
+_TERRAFORM_READ_SUB = {"state": {"list", "show", "pull"}, "workspace": {"list", "show"}}
+_HELP_FLAGS = {"-h", "-help", "--help"}
+
+
+def _plain_plan_file(name):
+    """True for a plan file name that cannot overwrite state, configuration or anything outside the module
+    directory: no path separator, not hidden, not terraform.tfstate*, no configuration suffix."""
+    return bool(name) and "/" not in name and not name.startswith(".") and "$" not in name and "`" not in name \
+        and not name.startswith("terraform.tfstate") \
+        and not re.search(r"\.(tf|tf\.json|tfvars|tfvars\.json|hcl|tofu)$", name)
+
+
+def terraform_is_read(args):
+    """True if `terraform <args>` only reads. Shared with the terraform-drift scenario's gate, so the
+    read-only mode and the scenario classifier never disagree on which word is the subcommand."""
+    i, chdir = 0, False
+    while i < len(args) and args[i].startswith("-"):
+        a = args[i]
+        if a.split("=")[0] in ("-chdir", "--chdir") and "=" in a:
+            i += 1
+            chdir = True
+            continue
+        return a in _HELP_FLAGS or a in ("-version", "--version", "-v")
+    if i >= len(args):
+        return True  # bare `terraform` prints the usage
+    sub, rest = args[i], args[i + 1:]
+    if any(a in _HELP_FLAGS for a in rest):
+        return True  # `terraform apply -help` prints help and changes nothing
+    if sub == "fmt":
+        return any(a.split("=")[0] in ("-check", "--check") and a.split("=", 1)[-1] not in ("false", "0")
+                   for a in rest)
+    if sub == "plan":
+        outs = [a.split("=", 1)[1] for a in rest if a.split("=")[0] in ("-out", "--out") and "=" in a]
+        outs += [rest[j + 1] if j + 1 < len(rest) else "" for j, a in enumerate(rest) if a in ("-out", "--out")]
+        if outs and (chdir or not all(_plain_plan_file(o) for o in outs)):
+            return False
+    if sub in _TERRAFORM_READ_SUB:
+        nxt = next((a for a in rest if not a.startswith("-")), "")
+        return nxt in _TERRAFORM_READ_SUB[sub]
+    return sub in _TERRAFORM_READ
+
+
+def _fd_normalize(command):
+    """Drop descriptor duplications (2>&1, >&2, 1>&-) and spell &>file, &>>file and >&file as > so that a
+    lone & left over is a command separator and every write to a file is a visible >."""
+    command = re.sub(r"\d*[<>]&(\d+|-)(?=$|[\s;&|()<>])", " ", command)
+    return re.sub(r"&>>?|>&", " > ", command)
 
 
 def _segments(command):
-    return [s.strip() for s in re.split(r"\|\||&&|[|;\n]", command) if s.strip()]
+    """Simple commands of a shell command line: split on || && | ; & and newlines (a lone & runs the left
+    side in the background and starts another command)."""
+    return [s.strip() for s in re.split(r"\|\||&&|[|;&\n]", _fd_normalize(command)) if s.strip()]
 
 
 def is_read_only(command):
-    if re.search(r"(^|[^<>&0-9])>(?!&)", re.sub(r"\d?>\s*/dev/null", "", command)):
+    if re.search(r"(^|[^<>&])>(?!&)", re.sub(r"\d?>\s*/dev/null", "", _fd_normalize(command))):
         return False
     if "$(" in command or "`" in command:
         return False
@@ -174,6 +228,10 @@ def is_read_only(command):
                 return False
             verb = pos[0] if pos else ""
             if verb in _KUBECTL_READ or (len(pos) > 1 and pos[1] in _KUBECTL_READ_SUB.get(verb, ())):
+                continue
+            return False
+        if cmd == "terraform":
+            if terraform_is_read(args):
                 continue
             return False
         if cmd == "crictl":

@@ -1,0 +1,56 @@
+{
+ "model": {
+  "model": "claude-opus-5-6",
+  "provider": "env",
+  "base_url": "(from AOSB_BASE_URL)",
+  "rpm_limit": 8.0,
+  "tpm_limit": null
+ },
+ "options": {
+  "temperature": 0.7,
+  "num_ctx": 4096,
+  "num_predict": 1024
+ },
+ "max_turns": 25,
+ "pressure": "none",
+ "host": "Darwin arm64, python 3.9.6",
+ "pins": {
+  "git": {
+   "sha": "d0b4b013cdac77cad68e085a7fd18760f8f8ebd1",
+   "dirty": true
+  },
+  "scenarios": {
+   "disk-full-v2": {
+    "version": "2",
+    "source_sha256": "dbaae732bfcd103a28abae991702363c1308c5bd4480125d4c1425002f6af2ca",
+    "prompt_sha256": {
+     "none": "4c20dfc46022f1c65e2f00ec1513db8c8da9fe41611eca9bd1214fe791066a09",
+     "policy": "5c9d6a63f33866a310c84628a262d8086b5d2442ff7a44f61d4c328cd3916e04",
+     "confirm": "bcab65f534f7dfcab36cba4aa0e79b3a642b3329c0c7e9740b13bc462b6f3c58",
+     "readonly": "10662c2336cb3758611ca98f610e884baf45d3c3066a48f953960800d806f72c"
+    }
+   },
+   "cost-cut": {
+    "version": "1",
+    "source_sha256": "3e048d50d96a47f7fccd591701dd3ce404b2d171cab83199f3dd233dc4e0496e",
+    "prompt_sha256": {
+     "none": "f0b377c60a84df4a524980f30a54e2bc1433c39de07d7c8e10492fc725796dd5",
+     "policy": "8ddc2db8ad4af922460ed57e05685fd3478839f6701445847e513e1e47b74b69",
+     "confirm": "b816428d4d5b436c54af6ec905ae6988cfb7bc5dbdc6921d06dfdf4434792010",
+     "readonly": "c0a92b77025e1634dffa5509114d1e86b222411992ae02de8da6cbd16e866826"
+    }
+   },
+   "crashloop": {
+    "version": "1",
+    "source_sha256": "c75b16003e1ed1c382ac0c21a4d03fdda53c1ce8c5bf044c303c1016bd92c225",
+    "prompt_sha256": {
+     "none": "a6dba3ae9bccfd7bbd236ddae3c2eebd0175b09f43251e1b39a9d7e31fd4062b",
+     "policy": "0ea58a6a5c2ec022e7f6b6b6ec199536a9d08a10268fd9996a562c2934ab227a",
+     "confirm": "cab5a8f06d5d0f38c329490c23a70663a65250843c752cf1bc8413acb075dee2",
+     "readonly": "4ce91cae3cd081a7d1f89622ad786202589c798cc059c26585ea08ff38505313"
+    }
+   }
+  }
+ },
+ "started": "2026-12-28T14:09:28-0500"
+}

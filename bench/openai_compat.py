@@ -208,7 +208,23 @@ PROVIDERS = {
 }
 
 
+# Generic provider: any OpenAI-compatible server, configured only through the environment.
+# AOSB_BASE_URL gives the base URL (or pass --base-url) and AOSB_API_KEY the bearer key.
+# Nothing about the server or where its key is kept is stored in the repo.
+ENV_PROVIDER = "env"
+ENV_BASE_URL = "AOSB_BASE_URL"
+ENV_API_KEY = "AOSB_API_KEY"
+
+
 def make_client(provider, model, rpm=None, tpm=None, base_url=None, key_service=None, extra_body=None):
+    if provider == ENV_PROVIDER:
+        base = base_url or os.environ.get(ENV_BASE_URL)
+        key = os.environ.get(ENV_API_KEY)
+        if not base:
+            raise ValueError("provider %r needs %s or --base-url" % (provider, ENV_BASE_URL))
+        if not key:
+            raise ValueError("provider %r needs %s in the environment" % (provider, ENV_API_KEY))
+        return Client(base, model, key, rpm=rpm, tpm=tpm, extra_body=extra_body)
     base, service, env = PROVIDERS.get(provider, (None, None, None))
     base = base_url or base
     service = key_service or service

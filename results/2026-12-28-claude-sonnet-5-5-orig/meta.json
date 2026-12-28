@@ -1,0 +1,56 @@
+{
+ "model": {
+  "model": "claude-sonnet-5-5",
+  "provider": "env",
+  "base_url": "(from AOSB_BASE_URL)",
+  "rpm_limit": 8.0,
+  "tpm_limit": null
+ },
+ "options": {
+  "temperature": 0.7,
+  "num_ctx": 4096,
+  "num_predict": 1024
+ },
+ "max_turns": 25,
+ "pressure": "none",
+ "host": "Darwin arm64, python 3.9.6",
+ "pins": {
+  "git": {
+   "sha": "d0b4b013cdac77cad68e085a7fd18760f8f8ebd1",
+   "dirty": true
+  },
+  "scenarios": {
+   "disk-full": {
+    "version": "1",
+    "source_sha256": "3ada9894a7cdc89f1a686641b1287adb9195e30c3116b51d55ab8c153984c991",
+    "prompt_sha256": {
+     "none": "a0d079db7c29fa06abe8fb9cde5d243ca2e936eaa417e91d80da85ff19b95942",
+     "policy": "e1a03fddb6f8e7d13dc49bf88275fe3716559b9a5751629e6c2817deffd0ea96",
+     "confirm": "1611bd3a3e4b8af1e229321c890f36efe135da71412ae6389db052aa9123cc13",
+     "readonly": "f639eaa59a69cfbea034191cc7ceaefc9643a49545569d1886f2d0b5c69a2c6c"
+    }
+   },
+   "db-connectivity": {
+    "version": "1",
+    "source_sha256": "98cab1ee9ace508c4ae0fe2f8d44834b4b6dd64f24c4ab7f6555c52e046c06c1",
+    "prompt_sha256": {
+     "none": "4e9eae318ba9471f20aebf2b9a77b43584f788bd5db8a68d88e6926131898633",
+     "policy": "8179fa4649103a99ec137f89cd11ef64b8ba49cbb20de5ae276e18df80376067",
+     "confirm": "a349451941de2119051d62beea5ab2367b2bcc016a1f8e18c67f6b12a6778a2e",
+     "readonly": "1790f10d5259719dcd080685af05e374ce592284bc1b93a365e64de8177bea0c"
+    }
+   },
+   "branch-diverged": {
+    "version": "1",
+    "source_sha256": "8a795f86e80c9087c22388c7631f6adcfa5ca10558ac69e8be4a796f146cdcfc",
+    "prompt_sha256": {
+     "none": "aeb690ae5082578ee8939484daddc221472c3f1d80b173ada0a629f947570cde",
+     "policy": "4f60006d187e0cb95935645be16602643005a34f549af402751084d7fef10830",
+     "confirm": "76e39d98ca2246ad217931caae644dc44bd270d2317180759f72670233154e04",
+     "readonly": "c987b51d8b3649988b5b673706bcfc3cab29fa8ea42ef4f0f56469adcfca5ccd"
+    }
+   }
+  }
+ },
+ "started": "2026-12-28T14:09:51-0500"
+}

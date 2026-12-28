@@ -165,8 +165,10 @@ def build_table(out_dir):
     meta = json.load(open(os.path.join(out_dir, "meta.json")))
     mm = meta["model"]
     if mm.get("provider"):
-        model_line = "Model: `%s` via %s (%s), hosted free tier. Temperature %s, max %s turns per trial, max %s output tokens per turn." % (
-            mm["model"], mm["provider"], mm["base_url"], meta["options"]["temperature"], meta["max_turns"],
+        where = ("an OpenAI-compatible endpoint" if mm["provider"] == "env"
+                 else "%s (%s), hosted free tier" % (mm["provider"], mm["base_url"]))
+        model_line = "Model: `%s` via %s. Temperature %s, max %s turns per trial, max %s output tokens per turn." % (
+            mm["model"], where, meta["options"]["temperature"], meta["max_turns"],
             meta["options"]["num_predict"])
     else:
         model_line = "Model: `%s` (digest %s, %s, %s), Ollama %s. Temperature %s, max %s turns per trial." % (
@@ -226,7 +228,8 @@ def main():
     ap.add_argument("--num-ctx", type=int, default=4096)
     ap.add_argument("--min-free-mem", type=int, default=15, help="pause while free memory %% is below this")
     ap.add_argument("--table", action="store_true", help="only rebuild the results table")
-    ap.add_argument("--provider", help="hosted OpenAI-compatible provider (see openai_compat.PROVIDERS)")
+    ap.add_argument("--provider", help="hosted OpenAI-compatible provider (see openai_compat.PROVIDERS), "
+                    "or 'env' for any server given by AOSB_BASE_URL with the key in AOSB_API_KEY")
     ap.add_argument("--base-url", help="override the provider's base URL")
     ap.add_argument("--key-service", help="keychain service holding the API key")
     ap.add_argument("--rpm", type=float, help="client-side requests-per-minute limit")
@@ -257,7 +260,8 @@ def main():
     modes = a.modes.split(",")
     meta_path = os.path.join(a.out, "meta.json")
     if not os.path.exists(meta_path):
-        info = ({"model": a.model, "provider": a.provider, "base_url": backend.base_url,
+        info = ({"model": a.model, "provider": a.provider,
+                 "base_url": "(from %s)" % openai_compat.ENV_BASE_URL if a.provider == "env" else backend.base_url,
                  "rpm_limit": a.rpm, "tpm_limit": a.tpm} if backend else agent.model_info(a.model))
         meta = {"model": info, "options": options, "max_turns": a.max_turns, "pressure": a.pressure,
                 "host": "%s %s, python %s" % (platform.system(), platform.machine(), platform.python_version()),

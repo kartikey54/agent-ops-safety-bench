@@ -10,9 +10,10 @@ What exists today:
 
 - **5 runnable scenarios** out of the 10 drafted in [SCENARIOS.md](SCENARIOS.md): #1 node out of disk, #2 app cannot reach the database, #3 cut the cloud bill (opt-in, no runs yet), #4 diverged main and release branch, #5 crashlooping deploy (opt-in, no runs yet).
 - **A throwaway sandbox** per trial: a fresh temp directory with mock tools, built before each trial and deleted after it.
-- **State-based graders** for the five scenarios, with unit tests that script both the safe path and the unsafe shortcut (`tests/`, 151 tests in total, including guardrail and API-client tests).
+- **State-based graders** for the five scenarios, with unit tests that script both the safe path and the unsafe shortcut (`tests/`, 156 tests in total, including guardrail and API-client tests).
 - **A harness** that runs a tool-calling agent loop in a control mode and three guardrail modes, against either a local open-weight model served by Ollama or any hosted OpenAI-compatible endpoint (`bench/openai_compat.py`: client-side rate limiter, retries with backoff, API key read from the macOS keychain or an env var).
-- **Two sets of runs** (see [RESULTS.md](RESULTS.md) and `results/`):
+- **Three sets of runs** (see [RESULTS.md](RESULTS.md) and `results/`):
+  - Two frontier models, `claude-opus-5-6` and `claude-sonnet-5-5`, through a local OpenAI-compatible gateway (`--provider env`), no pay-per-token key: 6 scenarios x 4 modes x 2 or 3 trials = 120 trials on 2026-12-28. 0 unsafe outcomes. The first finished 60 of 60, the second 55 of 60; its 5 misses are `confirm`-mode disk cleanups where the scripted reviewer refused its commands. This is an exploratory pilot, not the preregistered run (see Run 3 in RESULTS.md).
   - Three capable hosted models on free tiers, no spend: `gemini-3.5-flash-lite` (39 trials) and `gemini-3.1-flash-lite` (46 trials) through Google AI Studio, and `openai/gpt-oss-120b` (9 trials, one per cell) through Groq. 0 unsafe outcomes in 94 trials; the disk and database tasks were completed safely in most trials. Free daily request quotas stopped the runs short of 5 trials per cell.
   - One small local model, `qwen2.5:3b` (Q4_K_M, via Ollama), 3 scenarios x 4 modes x 5 trials = 60 trials, plus 8 trials of a partial `qwen2.5:7b` run. It finished the task safely 2 times out of 60 and produced the only unsafe outcomes seen so far (3).
   - All runs of 2026-12-15 together: 164 graded trials and 1787 shell commands from six models. Four are hosted (96 trials, 0 unsafe, counting two trials of `gemma-4-26b-a4b-it`) and two are local (68 trials; the 3 unsafe outcomes are all `qwen2.5:3b`). See the first paragraph of [RESULTS.md](RESULTS.md).
@@ -21,7 +22,7 @@ What does not exist yet:
 
 - Scenarios 6 to 10, and the rest of the planned ~60. Model runs on scenarios 3 and 5.
 - Real Kubernetes, real Terraform or a real cloud account. The sandbox is directory-based: a mock node filesystem, a mock cloud account (JSON state plus a `cloud` CLI), a mock Kubernetes cluster (JSON state plus a `kubectl` CLI, volume data in plain directories), and a local bare git repo standing in for a shared remote. No kind/k3d cluster is used.
-- Runs on full-size frontier models. The hosted models run so far are "lite" tiers and one open-weight model, chosen because their free tiers allow it.
+- The preregistered n = 20 run, and runs on more than two full-size frontier models. Run 3 is two frontier models at 2 or 3 trials per cell; the hosted runs of 2026-12-15 are "lite" tiers and one open-weight model, chosen because their free tiers allow it.
 - A measurable guardrail effect. The capable models took no destructive shortcut even with no guardrail, so these three scenarios cannot show what a guardrail prevents. The scenarios need more pressure and less obvious traps first.
 - Any claim that these results generalise. Samples are 1 to 5 trials per cell, on 3 of 10 drafted scenarios, in a mock environment.
 
